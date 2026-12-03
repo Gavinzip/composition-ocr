@@ -1,0 +1,10 @@
+.git
+.venv
+.venv-v2
+__pycache__
+.pytest_cache
+tests
+artifacts
+data
+*.zip
+.env

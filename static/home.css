@@ -1,0 +1,87 @@
+/* The supplied poster stays intact; interactive controls sit over its panels. */
+.composition-home dialog .upload-template .auto-choice{grid-column:1/-1}
+.composition-home{background:#e9f8ff;color:#173b65}
+.home-nav{padding:14px max(24px,calc((100vw - 1312px)/2));min-height:64px;background:#ffffffed;border-color:#cce8f6}
+.home-nav .brand{color:#125ba4;font-size:20px}
+.home-nav>div{display:flex;align-items:center;gap:20px;font-size:14px}
+.home-nav a{color:#215e92;text-decoration:none}
+.home-nav .nav-action{min-height:40px;border-color:#c8deed;color:#215e92;background:white}
+.composition-home main{max-width:1312px;padding:0}
+.poster-home{position:relative;aspect-ratio:1312/1200;container-type:inline-size;background:url('/static/images/composition-poster.png') center/100% 100% no-repeat}
+.poster-heading,.poster-panel-title,.poster-panel-subtitle,.mobile-home-footer{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip-path:inset(50%)}
+.poster-home .restore-panel,.poster-home .polish-panel{position:static}
+.restore-benefits{position:absolute;left:24.8%;top:35.7%;width:22.8%;min-height:16%;margin:0;padding:1.1cqw .7cqw;list-style:none;background:#effaff;font-size:1.55cqw;line-height:1.7;font-weight:600;color:#153c70}
+.restore-benefits li{display:flex;align-items:center;gap:.65cqw;white-space:nowrap}
+.restore-benefits li::before{content:'✓';display:inline-grid;place-items:center;flex:none;width:1.65cqw;height:1.65cqw;border-radius:50%;background:#0783f7;color:white;font-size:1.1cqw;line-height:1}
+.polish-note{position:absolute;left:72.8%;top:35.1%;width:22%;min-height:16.8%;padding:1.1cqw 1cqw;background:#fff2f9;font-size:1.45cqw;line-height:1.6;color:#6d2e58}
+.polish-note strong{display:block;color:#b72268;font-size:1.6cqw}
+.polish-note p{margin:.7cqw 0;line-height:1.7}
+.poster-action{position:absolute;top:52.4%;height:5.9%;border:2px solid white;border-radius:100px;color:white;font-size:2.1cqw;font-weight:700;letter-spacing:.03em;display:flex;align-items:center;justify-content:center;gap:2cqw;box-shadow:0 6px 15px #398ab426}
+.restore-action{left:8.9%;width:34.1%;background:linear-gradient(120deg,#0483fc,#0064db)}
+.restore-action:hover{background:#0066dc;border-color:white}
+.poster-action span{font-size:3.5cqw;line-height:1}
+.polish-action{left:57.4%;width:33.7%;background:linear-gradient(120deg,#ee548f,#d94c83)}
+.poster-action:disabled{opacity:1;cursor:not-allowed;color:#fff}
+.restore-action:disabled{opacity:.6}
+.poster-home button:focus-visible,.home-nav button:focus-visible,.home-nav a:focus-visible{outline:3px solid #123d85;outline-offset:4px}
+.composition-home .samples{position:absolute;left:3.3%;top:64.2%;width:52%;height:25%;padding:1cqw 1.4cqw;display:flex;flex-direction:column;align-items:stretch;gap:.8cqw;background:#f4fbffe8;border:1px solid #ffffffef;border-radius:1.5cqw;color:#143b6a}
+.samples-heading{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.samples-heading h2{font-size:1.9cqw;margin:0;white-space:nowrap}
+.samples-heading p{font-size:1.05cqw;margin:0;line-height:1.4}
+.sample-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75cqw;flex:1}
+.sample-card{display:flex;align-items:center;text-align:left;gap:.8cqw;min-width:0;padding:.8cqw;background:white;border:1px solid #bad9ef;border-radius:.7cqw;color:#184678}
+.sample-card:hover{border-color:#0477da;background:#eef8ff}
+.sample-card>span:nth-child(2){min-width:0}
+.sample-card strong{display:block;font-size:1.4cqw;line-height:1.5;white-space:nowrap}
+.sample-card small{display:block;color:#567696;font-size:1.05cqw;line-height:1.6;white-space:nowrap}
+.sample-type{display:grid;place-items:center;flex:none;width:3.2cqw;height:3.4cqw;background:#e7f4ff;border:1px solid #beddf6;border-radius:.5cqw;color:#1261a8;font-size:1cqw;font-weight:700}
+.sample-arrow{margin-left:auto;color:#3d7eb7;font-size:1.7cqw}
+.samples-footnote{font-size:1.05cqw;line-height:1.4;margin:0;color:#56708b}
+.results-area{background:#fafbf9;color:#24312f;padding:20px 24px 34px;scroll-margin-top:16px}
+.results-area #documents{margin-top:0}
+.results-area #empty{padding:12px 0 0}
+.record-import[hidden]{display:none}
+.composition-home dialog{color:#173b65;width:min(660px,calc(100vw - 32px));max-height:calc(100dvh - 40px);padding:32px;border:1px solid #badcee;border-radius:20px;box-shadow:0 18px 80px #15496640}
+.composition-home dialog::backdrop{background:#14385480;backdrop-filter:blur(3px)}
+.dialog-close{position:absolute;top:10px;right:10px;width:44px;height:44px;border:0;padding:0;font-size:30px;color:#315d7a}
+.composition-home dialog .upload{display:block;border:0;padding:0}
+.dialog-eyebrow{color:#0578cf;font-size:13px;font-weight:700;margin:0 0 6px}
+.composition-home dialog h2{font-size:25px;margin:0 0 12px}
+.composition-home dialog .upload>div{min-width:0}
+.composition-home dialog .upload-template{margin:20px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-color:#bddbed;padding:12px;gap:10px}
+.composition-home dialog .upload-template label{flex-wrap:wrap;padding:8px;gap:8px;min-height:54px;border-radius:8px;background:#f1f8fd;font-weight:600}
+.composition-home dialog .upload-template small{width:100%;margin-left:22px;color:#50748e}
+.upload-dropzone{border:2px dashed #a5cdeb;border-radius:14px;text-align:center;background:#f5fbff;padding:20px}
+.upload-dropzone.drag-over{border-color:#057adc;background:#e4f3ff}
+.upload-icon{display:block;font-size:35px;color:#1784d9;line-height:1.2;margin-bottom:8px}
+.upload-dropzone strong{display:block;font-size:17px}
+#upload-hint{font-size:14px;color:#527c99;min-height:24px}
+#upload-hint.error{color:#b32121}
+.composition-home dialog .file-label{position:relative;display:flex;align-items:center;justify-content:center;min-height:48px;width:200px;margin:14px auto 0;border-radius:30px;background:#0078e3;border-color:#0078e3;font-size:17px;font-weight:600;overflow:hidden}
+.composition-home dialog #files{position:absolute;inset:0;width:100%;max-width:none;height:100%;opacity:0;cursor:pointer}
+.composition-home dialog .file-label:focus-within{outline:3px solid #173f88;outline-offset:3px}
+.composition-home dialog .muted{margin-top:16px;line-height:1.8;color:#52718b}
+@media(max-width:979px){
+  .home-nav{padding:12px 18px}.home-nav .brand{font-size:17px}.home-nav>div{gap:12px;font-size:13px}.home-nav .nav-action{padding:8px}
+  .poster-home{aspect-ratio:auto;background:linear-gradient(155deg,#cef0ff,#f2fbff 55%,#ddf3ff);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;padding:24px 20px;container-type:normal}
+  .poster-heading,.poster-panel-title,.poster-panel-subtitle,.mobile-home-footer{position:static;width:auto;height:auto;margin:0;overflow:visible;clip-path:none}
+  .poster-heading{grid-column:1/-1;position:relative;min-height:126px;padding:12px 0 0 148px;display:flex;flex-direction:column;justify-content:center}
+  .poster-heading::before{content:'';position:absolute;left:0;top:0;width:128px;height:128px;border-radius:24px;background:url('/static/images/composition-poster.png') -105px 0/700px auto no-repeat}
+  .poster-heading h1{font-size:36px;line-height:1.2;color:#006be1;font-weight:800}.poster-heading h1 span{color:#ef4b83}.poster-heading p{font-size:17px;color:#204e7f;margin-top:10px}
+  .poster-home .restore-panel,.poster-home .polish-panel{position:relative;display:flex;flex-direction:column;padding:24px;background:#f9fdff;border:2px solid white;border-radius:24px;box-shadow:0 5px 14px #2784ac14}
+  .poster-home .polish-panel{background:#fff4f9}.poster-panel-title{font-size:28px;color:#0074df;margin:0 0 10px;font-weight:800}.polish-panel .poster-panel-title{color:#de2e78}.poster-panel-subtitle{font-size:15px;color:#254f7d;line-height:1.7}
+  .restore-benefits,.polish-note{position:static;width:auto;min-height:0;padding:18px 0;margin:0;background:transparent;font-size:16px;line-height:1.9}
+  .restore-benefits li{gap:10px;white-space:normal}.restore-benefits li::before{width:20px;height:20px;font-size:14px}.polish-note strong{font-size:19px}.polish-note p{margin:10px 0 0;line-height:1.8}
+  .poster-action{position:static;width:100%;height:auto;min-height:52px;padding:10px 14px;margin-top:auto;font-size:19px;letter-spacing:0;gap:18px;border-width:1px}.poster-action span{font-size:30px}
+  .composition-home .samples{position:static;grid-column:1/-1;width:auto;height:auto;padding:20px;gap:14px;border-radius:20px;background:#f7fcff;border-color:#badff1}
+  .samples-heading{flex-wrap:wrap;gap:5px}.samples-heading h2{font-size:23px}.samples-heading p{font-size:14px}.sample-grid{gap:10px}.sample-card{padding:14px;gap:12px;min-height:80px;border-radius:9px}.sample-card strong{font-size:17px;white-space:normal}.sample-card small{font-size:13px;white-space:normal}.sample-type{width:42px;height:46px;border-radius:7px;font-size:12px}.sample-arrow{font-size:24px}.samples-footnote{font-size:13px;line-height:1.8}
+  .mobile-home-footer{grid-column:1/-1;text-align:center;font-size:15px;line-height:1.8;color:#225889}
+  .results-area{padding:20px 16px 30px}
+}
+@media(max-width:619px){
+  .home-nav{padding:12px;gap:8px}.home-nav .brand{font-size:16px}.home-nav>div{gap:8px}.home-nav .nav-action{font-size:12px}
+  .poster-home{grid-template-columns:1fr;padding:20px 14px;gap:16px}.poster-heading{min-height:110px;padding-left:118px}.poster-heading::before{width:100px;height:108px;background-position:-81px 0;background-size:545px auto}.poster-heading h1{font-size:28px}.poster-heading p{font-size:14px}
+  .poster-home .restore-panel,.poster-home .polish-panel{padding:22px}.sample-grid{grid-template-columns:1fr}.composition-home .samples{padding:18px}.samples-heading h2{font-size:22px}.sample-card{min-height:78px}
+  .composition-home dialog{padding:28px 18px 20px}.composition-home dialog h2{font-size:22px}.composition-home dialog .upload-template{padding:8px;gap:8px}.composition-home dialog .upload-template label{font-size:15px;padding:8px 4px}.composition-home dialog .upload-template small{font-size:11px}.upload-dropzone{padding:18px 10px}.upload-dropzone strong{font-size:15px}
+}
+@media(prefers-reduced-motion:reduce){.composition-home *{scroll-behavior:auto!important}}

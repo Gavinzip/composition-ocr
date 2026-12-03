@@ -1,0 +1,1 @@
+{"id":"composition_600","name":"600 格 · 24 欄 × 25 格","columns":24,"rows":25,"width":1440,"height":1500,"roi":[0,0,1,1],"column_order":"right_to_left","row_order":"top_to_bottom","review_threshold":0.85,"blank_threshold":0.008,"excluded_columns":[23]}

@@ -1,0 +1,7 @@
+-r requirements.txt
+paddlepaddle==3.0.0
+paddleocr==3.0.3
+paddlex[ocr]==3.0.3
+langchain==0.3.25
+langchain-community==0.3.24
+langchain-openai==0.3.18
