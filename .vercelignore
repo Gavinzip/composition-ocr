@@ -2,7 +2,6 @@
 !api
 api/*
 !api/index.py
-!api/requirements.txt
 !vercel.json
 !app
 app/*
