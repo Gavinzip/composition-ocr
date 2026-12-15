@@ -1,57 +1,335 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#dff4ff"><title>作文 OCR 辨識 · 原稿復現</title><link rel="stylesheet" href="/static/style.css?v=15"><link rel="stylesheet" href="/static/home.css?v=2"></head>
-<body class="composition-home"><header class="home-nav"><a class="brand" href="/">作文 OCR 辨識</a><div><button id="open-import" class="nav-action">載入核對紀錄</button><a href="/admin">管理後台</a></div></header>
-<main>
-<section class="poster-home" aria-labelledby="home-title">
-  <div class="poster-heading"><h1 id="home-title">作文 <span>OCR</span> 辨識</h1><p>從紙上文字，開啟更多可能！</p></div>
-  <section class="restore-panel" aria-labelledby="restore-title">
-    <h2 id="restore-title" class="poster-panel-title">原稿復現</h2><p class="poster-panel-subtitle">忠實辨識，還原原稿版面</p>
-    <ul class="restore-benefits"><li>400／600 格位復現</li><li>保留學生原始用字</li><li>可逐格核對與修改</li><li>TXT／HTML・列印 PDF</li></ul>
-    <button id="start-restore" class="poster-action restore-action" aria-haspopup="dialog">開始原稿復現 <span aria-hidden="true">›</span></button>
-  </section>
-  <section class="polish-panel" aria-labelledby="polish-title">
-    <h2 id="polish-title" class="poster-panel-title">AI 潤稿</h2><p class="poster-panel-subtitle">在原文基礎上，讓文章更精彩</p>
-    <div class="polish-note"><strong>潤稿功能尚未開放</strong><p>目前可先完成原稿辨識、逐格核對與下載。</p></div>
-    <button class="poster-action polish-action" disabled aria-describedby="polish-title">AI 潤稿 · 尚未開放</button>
-  </section>
-  <section class="samples" aria-labelledby="samples-title">
-    <div class="samples-heading"><h2 id="samples-title">內建原稿測試</h2><p>選一份原稿，格數自動選好。</p></div>
-    <div class="sample-grid">
-      <button id="sample-autumn" class="sample-card"><span class="sample-type" aria-hidden="true">PNG</span><span><strong>中秋節</strong><small>600 格 · 單篇原稿</small></span><span class="sample-arrow" aria-hidden="true">↗</span></button>
-      <button id="sample-alishan" class="sample-card"><span class="sample-type" aria-hidden="true">PNG</span><span><strong>阿里山</strong><small>400 格 · 單篇原稿</small></span><span class="sample-arrow" aria-hidden="true">↗</span></button>
-      <button id="sample-multipage" class="sample-card"><span class="sample-type" aria-hidden="true">TIF</span><span><strong>中秋節600格4篇</strong><small>600 格 · 4 篇 · 逐頁 OCR</small></span><span class="sample-arrow" aria-hidden="true">↗</span></button>
-      <button id="sample-multipage-400" class="sample-card"><span class="sample-type" aria-hidden="true">PDF</span><span><strong>多頁400格作文</strong><small>400 格 · 4 頁 · 逐頁 OCR</small></span><span class="sample-arrow" aria-hidden="true">↗</span></button>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f3f1eb">
+  <title>作文批改</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" media="print" href="/static/workspace.css?v=10">
+  <link rel="stylesheet" href="/static/scan-progress.css?v=1">
+  <link rel="stylesheet" href="/static/notebook.css?v=1">
+  <link rel="stylesheet" href="/static/folio.css?v=1">
+  <link rel="stylesheet" href="/static/grades.css?v=1">
+  <script src="/static/grades.js?v=1" defer></script>
+  <script src="/static/folio.js?v=2" defer></script>
+  <script src="/static/startup.js?v=1" defer></script>
+  <link rel="stylesheet" href="/static/entry.css?v=3">
+</head>
+<body class="composition-home on-welcome">
+<header class="site-header">
+  <div class="site-bar">
+    <a class="brand" href="/" aria-current="page"><svg width="31" height="31" class="book-seal" viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="3" fill="#af3529"/><g fill="none" stroke="#fff9ed" stroke-width="1.5"><path d="M7 6v20h18V6H7m6 0v20m6-20v20M7 13h18M7 19h18"/></g></svg>作文批改</a>
+    <nav class="site-actions" aria-label="主要導覽">
+      <button id="mobile-menu" type="button" aria-expanded="false" aria-controls="document-actions">更多</button>
+      <div id="document-actions">
+        <button id="back-batch" type="button" hidden>回到整批</button>
+        <button id="new-essay" type="button" hidden>新作文</button>
+      </div>
+      <a href="/admin"><svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h6m5 0h7M3 17h11m5 0h2"/><circle cx="11.5" cy="7" r="2.5"/><circle cx="16.5" cy="17" r="2.5"/></svg>管理後台</a>
+    </nav>
+  </div>
+</header>
+<aside id="inspect-page" hidden aria-label="原稿對照">
+  <header><strong></strong><button type="button" data-close>關閉</button></header>
+  <img alt="原稿">
+  <details><summary>查看將傳送的正文格圖</summary><img alt="逐格擷取的正文"></details>
+</aside>
+<main class="site-main">
+      <p id="startup-state" role="status" hidden><span id="startup-message"></span> <a href="/">重新載入</a></p>
+      <noscript>請啟用 JavaScript 後重新載入，以使用辨識及核對功能。</noscript>
+
+  <section id="welcome" aria-labelledby="intro-title" data-review-region="home">
+    <div class="intro-spread">
+      <div class="intro-copy">
+        <h1 id="intro-title">手寫作文，<br>逐字批改<span>。</span></h1>
+        <p>上傳一張稿紙，讀回完整的文章。<br>錯字、用詞和寫作建議，直接標在原句旁。</p>
+        <div class="intro-actions">
+          <a href="#upload" id="begin">開始使用</a>
+          <button type="button" id="open-reviewed" hidden disabled>看批改範例</button>
+        </div>
+      </div>
+      <figure id="lesson" data-phase="3">
+        <div class="leaf" aria-hidden="true"><div id="lesson-grid"></div></div>
+        <figcaption></figcaption>
+      </figure>
     </div>
-    <p class="samples-footnote">四類內建原稿自動載入逐頁對話 AI 固定結果；自訂原稿重新辨識。</p>
+    <div class="lesson-nav" role="group" aria-label="切換操作示範">
+      <button type="button" data-phase="1"><i>01</i><strong>上傳作文</strong><span>選一張照片，或整批放入 PDF。</span></button>
+      <button type="button" data-phase="2"><i>02</i><strong>辨識原文</strong><span>沿稿紙格線讀字，保留直排順序。</span></button>
+      <button type="button" data-phase="3"><i>03</i><strong>閱讀批註</strong><span>對照原字和紅筆，點字看修改理由。</span></button>
+    </div>
   </section>
-  <p class="mobile-home-footer">用科技，讓每一個孩子的文字都有被看見的機會！</p>
-</section>
-<dialog id="upload-dialog" aria-labelledby="upload-title">
-  <button id="close-upload" class="dialog-close" aria-label="關閉上傳視窗">×</button>
-  <section class="upload"><div><p class="dialog-eyebrow">原稿復現</p><h2 id="upload-title">加入作文，自動完成辨識</h2><p>自動定位、辨識與 AI 核對，修改及疑點以紅字顯示。</p></div>
-    <fieldset class="upload-template"><legend>辨識方式</legend><label class="auto-choice"><input type="radio" name="upload-template" value="auto" checked>AI 全自動 <small>逐頁判斷 400／600 格，不必選角或確認格位</small></label><label><input type="radio" name="upload-template" value="composition_400">400 格 <small>20 欄 × 20 格</small></label><label><input type="radio" name="upload-template" value="composition_600">600 格 <small>24 欄 × 25 格</small></label></fieldset>
-    <div id="upload-dropzone" class="upload-dropzone"><span class="upload-icon" aria-hidden="true">↑</span><strong>拖曳圖片、PDF 或 TIFF 到這裡</strong><p id="upload-hint">上傳後自動開始辨識與核對</p><label class="file-label">選擇檔案<input id="files" type="file" accept="image/png,image/jpeg,image/webp,application/pdf,image/tiff,.pdf,.tif,.tiff" multiple></label></div>
-    <p class="muted">PNG、JPG、WebP：每張 15 MB。PDF／多頁 TIFF：每檔 50 MB、最多 50 頁。本批最多 50 頁，每頁一篇作文；同頁多篇需先裁切。</p>
+  <section id="select-work" hidden class="workbench-intro" data-review-region="entry" aria-labelledby="home-title">
+    <div class="selection">
+      <div class="entry-title">
+        <h1 id="home-title">上傳作文</h1>
+        <p>選一篇或多篇作文，確認稿紙後再開始批改。</p>
+      </div>
+      <div id="upload-dropzone">
+        <div id="empty-picker">
+          <svg class="file-art" width="56" height="66" viewBox="0 0 56 66" fill="none" aria-hidden="true">
+            <path d="M4 3H46V59H4Z" fill="#fffef9" stroke="currentColor" stroke-width="1.4"/>
+            <path d="M18 3V59M32 3V59M4 17H46M4 31H46M4 45H46" stroke="#a7b3a8"/>
+            <path d="M39 9v3m-2-1h4M38 21v6m-3-3h7m-7-2 6 5M25 8v5m-3-3h6" stroke="#39423d" stroke-linecap="round"/>
+            <path d="m34 19 10 10m0-10L34 29M12 49c9-8 18-13 26-14M47 21l4-1-3 7 5-1" stroke="#b33124" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+          <button id="start-restore" type="button" disabled>選擇作文檔案</button>
+          <p>或將照片、PDF 拖到這裡</p>
+        </div>
+        <div id="selected-files" hidden>
+          <div id="file-list" aria-label="已選作文"></div>
+          <p id="preparation" role="status"></p>
+          <div class="file-actions"><button type="button" id="replace-file">換檔</button><button type="button" id="remove-file">移除全部</button></div>
+        </div>
+        <input id="files" type="file" accept="image/png,image/jpeg,image/webp,application/pdf,image/tiff,.pdf,.tif,.tiff" multiple hidden>
+      </div>
+      <p class="upload-limits"><span>JPG、PNG、WebP 每張最多 15 MB</span> <span>PDF、TIFF 每檔最多 50 MB</span></p>
+      <p id="upload-error" role="alert" class="error"></p>
+      <button id="resume-work" type="button" hidden>回到正在核對的稿件</button>
+    </div>
+    <form id="essay-upload"></form>
+    <div class="start-row">
+      <div id="consent" hidden>
+        <fieldset id="reader-choice" hidden aria-label="讀圖方式" aria-describedby="send-note">
+          <label><input name="reader" type="radio" value="luna"><span>省錢<small>Luna</small></span></label>
+          <label><input name="reader" type="radio" value="terra" checked><span>均衡<small>Terra</small></span></label>
+          <label><input name="reader" type="radio" value="sol"><span>精準<small>Sol</small></span></label>
+          <label><input name="reader" type="radio" value="reducto"><span>Reducto<small>Mini Latest</small></span></label>
+        </fieldset>
+        <p id="send-note" aria-live="polite"></p>
+        <button class="primary" id="start-analysis" form="essay-upload" type="submit" disabled>開始辨識</button>
+      </div>
+    </div>
   </section>
-</dialog>
-<label class="record-import" hidden>載入核對紀錄<input id="import" type="file" accept="application/json,.json"></label>
-<section id="results" class="results-area" aria-label="作文辨識與核對結果">
-<nav id="documents" aria-label="作文清單"></nav><p id="status" role="status" aria-live="polite"></p>
-<div class="batch-tools"><p id="batch-progress" class="muted" role="status" aria-live="polite"></p><button id="stop-batch" hidden>停止後續辨識</button></div>
-<section id="recognition-progress" class="recognition-progress" hidden aria-labelledby="progress-label">
-  <div class="progress-heading"><strong id="progress-label">本篇辨識進度</strong><output id="progress-percent" aria-live="off">準備中</output></div>
-  <output id="progress-eta" aria-live="off">預估剩餘時間：估算中</output>
-  <progress id="ocr-progress" max="100" aria-labelledby="progress-label" aria-describedby="progress-detail progress-eta"></progress>
-  <p id="progress-detail" class="muted"></p>
-</section>
-<section id="workspace" hidden>
-<p id="document-source" class="muted"></p>
-<div class="document-info"><label>作文標題<input id="composition-title" type="text" maxlength="120" autocomplete="off"></label><label>座號<input id="seat-number" type="text" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="請輸入座號"></label><small id="title-help"></small></div><div class="toolbar"><label>稿紙格數<select id="template"></select></label><button class="primary" id="ocr" disabled>重新辨識</button></div><details><summary>進階設定與正文範圍調整</summary><div class="toolbar"><label>標題欄（右起，不列入正文）<input id="title-column" type="number" min="0" max="24" value="1"><small>0 表示沒有標題欄</small></label><button id="corners">重選正文四角</button><button id="locate">定位格位</button><label class="check"><input id="confirmed" type="checkbox">正文範圍與格位已確認</label></div></details>
-<div class="viewbar"><label>文字檢視來源<select id="comparison"><option value="current">目前回填與原稿</option><option value="initial">初次辨識與原稿</option></select></label><label class="check"><input id="suspects" type="checkbox" checked>顯示待確認提示</label><button id="chat-test" hidden>載入對話 AI 測試結果</button><div class="exports"><button id="txt">匯出 TXT</button><button id="json">匯出 JSON</button><button id="html">匯出 HTML</button></div></div>
-<div class="toolbar"><button id="sentence-ai" disabled>AI 整句修正</button><small id="ai-status" role="status" aria-live="polite">真正 OCR 完成後，會依整句上下文自動修正；修改字保留紅色。</small></div>
-<p class="legend"><span class="red">紅字</span>表示 手動或 AI 修改、辨識差異或待確認，不代表一定有錯。保留原稿格線。<span class="confirmed-state">✓</span> 表示原稿值已確認。</p><p id="statistics" class="muted"></p>
-<div class="editor-layout"><div class="paper-column"><h2>原稿與正文定位</h2><p id="corner-help" class="muted"></p><canvas id="original" aria-label="原稿影像，點選正文四角"></canvas><h2>作文格位 <span>由上而下 · 由右往左</span></h2><p id="grid-progress" class="muted" role="status" aria-live="polite"></p><div class="grid-scroll"><div id="grid"></div></div><h2>正文</h2><div id="paragraphs"></div></div>
-<aside><h2>逐格核對</h2><p id="selected-label">選取一格，對照原稿。</p><p id="review-state" class="muted" role="status" aria-live="polite"></p><canvas id="crop" width="220" height="180" aria-label="選取格位的原稿裁切"></canvas><p id="evidence" class="muted"></p><label>目前回填<input id="cell-text" type="text" autocomplete="off"></label><label>原稿確認文字<input id="reference" type="text" autocomplete="off"><small>原稿空白時留空，再按確認。</small></label><section class="punctuation-picker" aria-labelledby="punctuation-heading"><h3 id="punctuation-heading">常用中文標點</h3><label>套用至<select id="punctuation-target" disabled><option value="cell-text">目前回填</option><option value="reference">原稿確認文字</option></select></label><div id="punctuation-buttons" class="punctuation-grid" role="group" aria-label="常用中文標點"></div><small>點選標點會替換所選欄位的文字。</small></section><button class="primary" id="verify" disabled>確認原稿並套用</button><button id="unverify" disabled>撤銷原稿確認</button><button id="exclude" disabled>排除此格／恢復內文</button><button id="next" disabled>下一個待核對格</button><div class="print-tools"><button id="print" class="print-action" disabled>列印文字稿（含格線）</button><output id="token-usage" aria-live="polite">Token：—</output></div><small id="token-source"></small></aside></div>
-</section><section id="empty"><p>選擇上方內建原稿，或按「開始原稿復現」上傳作文。</p><p>原始 OCR、回填與確認值分開保存。離開前下載 JSON，可繼續核對；上傳圖片不會保存到伺服器。</p></section></section></main>
+  <section id="library" hidden>
+    <details><summary>其他範例</summary><div class="sample-list">
+      <button id="sample-autumn" hidden class="sample-card" type="button" disabled><span class="sample-type">PNG</span><span class="sample-text"><strong>中秋節</strong><small>600 格 · 單篇原稿</small></span><span class="row-arrow" aria-hidden="true">→</span></button>
+      <button id="sample-alishan" hidden class="sample-card" type="button" disabled><span class="sample-type">PNG</span><span class="sample-text"><strong>阿里山</strong><small>400 格 · 單篇原稿</small></span><span class="row-arrow" aria-hidden="true">→</span></button>
+      <button id="sample-multipage" hidden class="sample-card" type="button" disabled><span class="sample-type">TIF</span><span class="sample-text"><strong>中秋節多篇作文</strong><small>600 格 · 4 頁</small></span><span class="row-arrow" aria-hidden="true">→</span></button>
+      <button id="sample-multipage-400" hidden class="sample-card" type="button" disabled><span class="sample-type">PDF</span><span class="sample-text"><strong>多頁 400 格作文</strong><small>400 格 · 4 頁</small></span><span class="row-arrow" aria-hidden="true">→</span></button>
+    </div></details>
+  </section>
+  <p id="samples-status" role="status" hidden></p>
+  <label hidden>載入核對紀錄<input id="import" type="file" accept="application/json,.json"></label>
+
+  <section id="results" class="results-area" aria-labelledby="results-title" hidden>
+    <h2 id="results-title" class="visually-hidden" tabindex="-1">作文工作區</h2>
+    <nav id="document-rail" aria-label="切換稿件" hidden>
+      <button type="button" id="previous-document" aria-label="上一稿" title="上一稿">‹</button>
+      <button type="button" id="choose-document" aria-haspopup="dialog" aria-controls="document-picker">
+        <span id="document-index"></span><span id="document-file"></span><span id="document-page"></span>
+        <span id="document-state"></span><span aria-hidden="true">▾</span>
+      </button>
+      <button type="button" id="next-document" aria-label="下一稿" title="下一稿">›</button>
+    </nav>
+    <dialog id="document-picker" aria-labelledby="picker-title">
+      <div><h3 id="picker-title">選擇稿件</h3><button type="button" id="close-picker">返回</button></div>
+      <nav id="documents" aria-label="作文清單"></nav>
+    </dialog>
+    <p id="status" role="status" aria-live="polite"></p>
+    <section id="recognition-progress" data-review-region="scan" class="recognition-progress" hidden aria-labelledby="progress-label">
+      <div class="title-row">
+        <h3 id="progress-title"></h3>
+        <button type="button" class="show-title" aria-haspopup="dialog" aria-controls="title-detail" hidden>看全文</button>
+      </div>
+      <div class="progress-info"><p id="progress-source" class="muted"></p><p id="batch-progress" class="muted" role="status" aria-live="polite"></p></div>
+      <div class="progress-heading"><strong id="progress-label">本篇辨識進度</strong><output id="progress-percent" aria-live="off">準備中</output><button id="stop-batch" type="button" hidden>停止後續辨識</button></div>
+      <ol id="scan-steps" class="scan-steps" aria-label="掃描批改階段">
+        <li>定位格線</li><li>讀取文字</li><li>核對原格</li>
+      </ol>
+      <div class="progress-sheet">
+        <div id="progress-preview" class="progress-preview" hidden aria-hidden="true">
+          <img id="progress-image" alt="">
+          <canvas id="progress-grid" hidden></canvas>
+          <canvas id="progress-read" hidden></canvas>
+        </div>
+      </div>
+      <output id="progress-eta" aria-live="off"><span id="progress-left"></span><span id="progress-elapsed"></span></output>
+      <progress id="ocr-progress" max="100" aria-labelledby="progress-label" aria-describedby="progress-detail progress-eta"></progress>
+      <p id="progress-detail" class="muted"></p>
+      <section id="retry-options" hidden aria-label="更正這一頁">
+        <div>
+          <p id="retry-instruction" role="status"></p>
+          <canvas id="retry-image" aria-label="這一頁的原圖"></canvas>
+        </div>
+        <div class="retry-controls">
+          <label id="retry-spec">稿紙規格
+            <select id="retry-template">
+              <option value="auto">自動偵測</option>
+              <option value="composition_400">400 格（20 欄 × 20 格）</option>
+              <option value="composition_600">600 格（24 欄 × 25 格）</option>
+            </select>
+          </label>
+          <button type="button" id="retry-corners">手動標出正文四角</button>
+          <label id="retry-check" hidden><input id="retry-confirm" type="checkbox">確認格線與原稿相符</label>
+          <button type="button" id="retry-choose">換一張清楚的照片</button>
+          <input type="file" hidden id="retry-file" accept="image/jpeg,image/png,image/webp">
+          <button type="button" id="retry-original" hidden>改用原圖</button>
+          <p id="retry-notice" role="status" class="muted"></p>
+        </div>
+      </section>
+      <button id="retry-page" type="button" class="primary" hidden>重新辨識這篇</button>
+    </section>
+    <section id="workspace" hidden>
+      <div class="result-bar">
+        <div class="doc-ident">
+          <div class="title-row">
+            <h3 id="result-name"></h3>
+            <button type="button" class="show-title" aria-haspopup="dialog" aria-controls="title-detail" hidden>看全文</button>
+          </div>
+          <div class="result-info"></div>
+        </div>
+        <div class="result-actions" aria-label="稿件操作">
+          <button id="review-options" type="button" class="primary">準備批改</button>
+          <button id="view-manuscript" type="button" aria-pressed="false">核對原稿</button>
+          <button id="view-revision" type="button" hidden>回到批註</button>
+          <button id="open-tools" type="button" aria-controls="review-tools">儲存與匯出</button>
+        </div>
+      </div>
+      <button type="button" id="resume-document" class="primary" hidden>繼續辨識這篇</button>
+      <div id="revision-band" hidden>
+        <div class="revision-summary" role="status"><span id="revision-pen" hidden aria-hidden="true">✎</span><p id="revision-status"></p></div>
+        <span id="revision-view" hidden>點批註看說明</span>
+        <section id="proof-bar" aria-label="稿紙檢視" hidden>
+          <button id="previous-columns" type="button" aria-label="上一組欄位">上一組</button>
+          <output id="column-status"></output>
+          <button id="next-columns" type="button" aria-label="下一組欄位">下一組</button>
+          <button id="paper-scope" type="button" aria-controls="grid" hidden>放大</button>
+        </section>
+        <button id="check-suspects" type="button" hidden></button>
+      </div>
+      <section class="grid-panel" data-review-region="paper" id="manuscript-view" aria-label="直排方格謄稿">
+        <h3 id="grid-title" class="visually-hidden" tabindex="-1">作文格位，由上而下，從右往左</h3>
+        <p id="grid-progress" class="muted" role="status" aria-live="polite"></p>
+        <div class="grid-scroll" data-review-region="stage">
+          <span id="paper-edge" aria-hidden="true"></span>
+          <div class="grid-paper">
+            <div id="grid" role="group" aria-labelledby="grid-title" aria-describedby="grid-keyboard"></div>
+          </div>
+        </div>
+        <span id="grid-keyboard" class="visually-hidden">方向鍵移動，按 Enter 展開格旁說明或核對原字，按 Escape 收合。</span>
+      </section>
+      <nav id="paper-end" hidden aria-label="繼續核對">
+        <button type="button" id="continue-columns">讀下一組</button>
+        <button type="button" id="continue-review">準備批改</button>
+      </nav>
+      <details id="review-tools">
+        <summary>儲存與匯出</summary>
+        <button id="return-paper" type="button">返回原格</button>
+        <p id="document-source" class="muted"></p>
+      <div class="document-info">
+        <label>作文標題<input id="composition-title" type="text" maxlength="120" autocomplete="off"></label>
+        <label>座號<input id="seat-number" type="text" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="請輸入座號"></label>
+        <small id="title-help"></small>
+      </div>
+      <div class="toolbar">
+        <label>稿紙格數<select id="template"></select></label>
+        <button class="primary" id="ocr" disabled>重新辨識</button>
+      </div>
+      <details>
+        <summary>進階設定與正文範圍調整</summary>
+        <div class="toolbar">
+          <label>標題欄（右起，不列入正文）<input id="title-column" type="number" min="0" max="24" value="1"><small>0 表示沒有標題欄</small></label>
+          <button id="corners">重選正文四角</button>
+          <button id="locate">定位格位</button>
+          <label class="check"><input id="confirmed" type="checkbox">正文範圍與格位已確認</label>
+        </div>
+      </details>
+      <div class="viewbar">
+        <label>文字檢視來源<select id="comparison"><option value="current">目前回填與原稿</option><option value="initial">初次辨識與原稿</option></select></label>
+        <label class="check"><input id="suspects" type="checkbox" checked>顯示待確認提示</label>
+        <button id="chat-test" hidden>載入對話 AI 測試結果</button>
+        <div class="exports"><button id="download-revision" type="button">下載批註 TXT</button><button id="txt">匯出 TXT</button><button id="json">匯出 JSON</button><button id="html">匯出 HTML</button></div>
+      </div>
+      <div class="toolbar">
+        <button id="sentence-ai" disabled>AI 整句修正</button>
+        <small id="ai-status" role="status" aria-live="polite">需要設定 AI 服務。修正後會保留原始辨識文字。</small>
+      </div>
+      <p class="legend"><span class="red">赭色</span>標示修正、差異或待核對的文字。<span class="confirmed-state">✓</span> 表示已核對原稿。<br>離開前請匯出 JSON，以保留核對紀錄。</p>
+      <p id="statistics" class="muted"></p>
+        <section class="paper-section original-panel">
+          <h3>原稿與正文定位</h3>
+          <p id="corner-help" class="muted"></p>
+          <div id="original-stage" class="original-stage"><canvas id="original" aria-label="原稿影像，點選正文四角"></canvas></div>
+        </section>
+        <p class="review-action-row"><button id="print" class="print-action" disabled>列印辨識稿</button> <button id="next" disabled>下一個待核對格</button> <output id="token-usage" aria-live="polite">Token：—</output></p>
+        <small id="token-source"></small>
+        <section class="paper-section transcript-panel"><h3>作文原文</h3><div id="paragraphs"></div></section>
+      </details>
+        <dialog id="cell-review" aria-labelledby="review-title">
+          <form method="dialog" class="close-dialog"><button class="dialog-close" aria-label="關閉逐格核對">×</button></form>
+          <h3 id="review-title">逐格核對</h3>
+          <p id="selected-label">選取一格，對照原稿。</p>
+          <p id="review-state" class="muted" role="status" aria-live="polite"></p>
+          <canvas id="crop" width="220" height="180" hidden aria-label="選取格位的原稿裁切"></canvas>
+          <details id="crop-context"><summary>對照相鄰原稿</summary><canvas id="neighboring" width="360" height="360" aria-label="原稿相鄰九格"></canvas></details>
+          <label>原稿上寫的是<input id="reference" type="text" autocomplete="off"><small>原稿空白時留空。確認後會一併更新謄稿。</small></label>
+          <button class="primary" id="verify" disabled>確認原稿並套用</button>
+          <button id="unverify" disabled>撤銷原稿確認</button>
+          <details id="transcript-options">
+            <summary>只改謄稿，不確認原稿</summary>
+            <label>謄稿文字<input id="cell-text" type="text" autocomplete="off"><small>輸入即回填，不改動原稿確認紀錄。</small></label>
+            <button id="restore-ocr" type="button">還原初次辨識文字</button>
+          </details>
+          <details class="punctuation-picker">
+            <summary>常用中文標點</summary>
+            <label>套用至<select id="punctuation-target" disabled><option value="reference">原稿確認文字</option><option value="cell-text">只改謄稿</option></select></label>
+            <div id="punctuation-buttons" class="punctuation-grid" role="group" aria-label="常用中文標點"></div>
+            <small>點選標點會替換所選欄位的文字。</small>
+          </details>
+          <details id="ocr-evidence"><summary>查看辨識依據與候選字</summary><p id="evidence" class="muted"></p></details>
+          <button id="exclude" disabled>排除此格／恢復內文</button>
+          <form method="dialog"><button type="submit">返回原格</button></form>
+        </dialog>
+    </section>
+    <p id="empty" class="muted">載入原稿後，可在這裡逐格核對及匯出。</p>
+  </section>
+  <dialog id="title-detail" aria-labelledby="title-label">
+    <form method="dialog" class="close-dialog"><button aria-label="關閉全文" class="dialog-close" autofocus>×</button></form>
+    <h3 id="title-label">完整題名</h3>
+    <p id="title-text"></p>
+  </dialog>
+  <dialog id="revision-dialog" aria-labelledby="revision-title">
+    <form method="dialog" class="close-dialog"><button class="dialog-close" aria-label="關閉批改要求">×</button></form>
+    <h2 id="revision-title">準備批改</h2>
+    <form id="revision-form" class="revision-form">
+      <div id="revision-brief"><h3></h3><p class="muted"></p><p></p></div>
+      <details id="edit-options"><summary>修改批改要求</summary>
+      <label>作文題目（選填）<input name="title" maxlength="120" autocomplete="off"></label>
+      <p class="muted missing-title">填寫題目可一併檢查是否切題。</p>
+      <label>文體<select name="genre"><option value="narrative">記敘文</option><option value="descriptive">描寫文</option><option value="argumentative">議論文</option><option value="other">其他</option></select></label>
+      <fieldset class="school-level"><legend>學段</legend>
+        <label><input type="radio" name="level" value="auto" required>依原稿</label>
+        <label><input type="radio" name="level" value="elementary">國小（舊紀錄）</label>
+        <label><input type="radio" name="level" value="primary34">國小三、四年級</label>
+        <label><input type="radio" name="level" value="primary56">國小五、六年級</label>
+        <label><input type="radio" name="level" value="middle">國中</label>
+        <label><input type="radio" name="level" value="high">高中</label>
+      </fieldset>
+      <label>這篇想怎麼改？<textarea name="instructions" maxlength="600" rows="3" placeholder="例如：保留原本語氣，改善段落銜接。"></textarea></label>
+      </details>
+      <p id="revision-boundary" class="muted"></p>
+      <p id="revision-error" class="error" role="alert"></p>
+      <button class="primary" type="submit">查看費用</button>
+    </form>
+  </dialog>
+</main>
 <section id="print-sheet" aria-label="列印作文文字稿"></section>
-<script src="/static/review.js?v=12"></script><script src="/static/print.js?v=3"></script><script src="/static/batch.js?v=1"></script><script src="/static/job.js?v=4"></script><script src="/static/fixtures.js?v=1"></script><script src="/static/app.js?v=27"></script><script src="/static/home.js?v=2"></script></body></html>
+<script src="/static/review.js?v=14" defer></script>
+<script src="/static/print.js?v=3" defer></script>
+<script src="/static/batch.js?v=1" defer></script>
+<script src="/static/job.js?v=5" defer></script>
+<script src="/static/fixtures.js?v=1" defer></script>
+<script src="/static/essay-source.js?v=1" defer></script>
+<script src="/static/advice-policy.js?v=1" defer></script>
+<script src="/static/scan-progress.js?v=1" defer></script>
+<script src="/static/folio-controls.js?v=1" defer></script>
+<script src="/static/reading.js?v=4" defer></script>
+<script src="/static/revision.js?v=15" defer></script>
+<script src="/static/app.js?v=46" defer></script>
+<script src="/static/entry.js?v=1" defer></script>
+<script src="/static/submission.js?v=2" defer></script>
+<script src="/static/home.js?v=14" defer></script>
+</body>
+</html>

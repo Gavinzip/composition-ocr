@@ -1,0 +1,35 @@
+{
+  "regions": [
+    "sin1"
+  ],
+  "functions": {
+    "api/index.py": {
+      "includeFiles": "{static/**,sheet_templates/**,app/**/*.py}",
+      "maxDuration": 240
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/(.*)",
+      "destination": "/api/index"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store"
+        }
+      ]
+    }
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "**": false,
+      "main": true
+    }
+  },
+  "outputDirectory": "public"
+}

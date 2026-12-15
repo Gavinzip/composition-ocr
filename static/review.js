@@ -161,10 +161,20 @@
   function tokenUsage(result){
     if(!result?.ocr_completed)return {count:'—',detail:'尚未辨識'};
     if(result.ai_runs?.length){
-      const runs=result.ai_runs,known=runs.every(r=>Number.isInteger(r.usage?.total_tokens));
+      const runs=result.ai_runs,tokenRuns=runs.filter(r=>r.provider!=='reducto'),known=tokenRuns.length && tokenRuns.every(r=>Number.isInteger(r.usage?.total_tokens));
       const calls=runs.reduce((sum,r)=>sum+(r.api_calls??1),0);
-      const stages=runs.map(r=>`${r.stage==='location'?'AI 定位':r.stage==='vision'?'影像辨識':'AI 整句修正'}：${r.provider} · ${r.model} · ${r.status==='completed'?'已完成':r.status==='partial'?'部分完成':'未完成'}`);
-      return {count:known?String(runs.reduce((sum,r)=>sum+r.usage.total_tokens,0)):'未完整提供',detail:stages.join('；')+`（${runs.length} 次處理，${calls} 次 API 呼叫）`};
+      const labels = {image_review:'讀圖與批改', image_read:'原稿讀圖', text_review:'逐句批改', location:'AI 定位', vision:'影像辨識'};
+      const stages = runs.map(r => {
+        const elapsed = Number.isFinite(r.elapsed_seconds) ? ' · '+r.elapsed_seconds+' 秒' : '';
+        const state = r.status === 'completed' ? '已回覆' : r.status === 'partial' ? '部分回覆' : '未完成';
+        const pages = r.provider==='reducto' && r.usage?.pages ? ' · '+r.usage.pages+' 頁' : '';
+        return (labels[r.stage] || 'AI 整句修正')+'：'+r.provider+' · '+(r.returned_model || r.model)+' · '+state+elapsed+pages;
+      });
+      const first = result.timing?.submission_to_transcript_seconds;
+      if (Number.isFinite(first)) stages.push('送出至看到辨識稿 '+first+' 秒');
+      const total = result.timing?.submission_to_display_seconds;
+      if (Number.isFinite(total)) stages.push((Number.isFinite(first) ? '送出至顯示結果 ' : '首次送出至顯示 ')+total+' 秒');
+      return {count:known?String(tokenRuns.reduce((sum,r)=>sum+r.usage.total_tokens,0))+(tokenRuns.length<runs.length?'（僅 OpenAI）':''):tokenRuns.length?'未完整提供':'按頁',detail:stages.join('；')+`（${runs.length} 次處理，${calls} 次 API 呼叫）`};
     }
     if(result.recognition_source==='codex_chat_fixture')return {count:'0',detail:'本次載入固定範例，非即時 AI 呼叫'};
     if(result.recognition_source==='paddleocr')return {count:'0',detail:'本地 OCR，無 API token 計費'};
@@ -187,7 +197,11 @@
     }
   }
   function sourceLabel(source){return source?`來源：${source.filename} · 第 ${source.page}/${source.total_pages} 頁`:'';}
-  const api = { compare, inspect, statistics, display, tokenUsage, sourceLabel, applyAI };
+  function unreadable(cell) {
+    return cell?.vision_uncertain === true && !cell.text && !cell.excluded &&
+      typeof cell.reference_text !== 'string';
+  }
+  const api = { unreadable, compare, inspect, statistics, display, tokenUsage, sourceLabel, applyAI };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.OCRReview = api;
 })(typeof window !== "undefined" ? window : globalThis);

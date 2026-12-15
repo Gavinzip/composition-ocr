@@ -77,7 +77,7 @@ class OCREngine:
                     pending.append((i,key,crop))
         # Locks protect only shared pool/cache state. Different manuscript jobs
         # can submit inference together, each retaining its own order/progress.
-        completed=len(crops)-len(pending)
+        completed=[i for i,value in enumerate(output) if value is not None]
         if progress: progress(completed,len(crops))
         pending.sort(key=lambda item:item[2].shape[1]/item[2].shape[0])
         batch_size=max(1,min(32,int(os.getenv('OCR_BATCH_SIZE','16'))))
@@ -98,8 +98,8 @@ class OCREngine:
                 for batch,predictions in zip(groups,results):
                     for (i,key,_),prediction in zip(batch,predictions):
                         output[i]=prediction;self.cache[key]=prediction
+                        completed.append(i)
                         if len(self.cache)>4096:self.cache.popitem(last=False)
-            completed+=sum(len(batch) for batch in groups)
             if progress:progress(completed,len(crops))
         return output
 

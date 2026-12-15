@@ -1,0 +1,36 @@
+html:has(.local-panel[open]) { overflow: hidden; }
+.local-panel {
+  width: min(450px, calc(100% - 28px));
+  max-height: calc(100dvh - 28px);
+  margin: auto;
+  padding: clamp(18px, 4vw, 28px);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  overscroll-behavior: contain;
+}
+.local-panel::backdrop { background: #202d2a70; }
+.local-panel p { margin-top: 14px; text-wrap: pretty; }
+.local-panel .local-caption { margin-top: 5px; color: var(--muted); }
+#local-source { color: var(--accent-dark); }
+.instance-label { color: var(--accent); font: 500 14px/1.5 "PingFang TC", sans-serif; letter-spacing: 0; }
+@media (max-width: 420px) {
+  .site-bar { width: calc(100% - 20px); }
+  .site-actions, .brand { gap: 4px; }
+  .brand { font-size: 16px; letter-spacing: 0; }
+  .site-actions a, .site-actions button { padding-inline: 3px; font-size: 13px; }
+  .instance-label { font-size: 12px; }
+}
+@media (max-width: 355px) {
+  .brand-mark { display: none; }
+}
+#local-field { margin-top: 20px; }
+#local-key { width: 100%; font-size: 16px; }
+#local-key::placeholder { color: var(--muted); opacity: 1; }
+#local-help { color: var(--muted); font-size: 14px; }
+#local-error { color: var(--danger); }
+#local-error:empty, #local-purpose:empty { display: none; }
+.local-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.local-actions button { min-height: 44px; }
+#local-feedback { display: block; color: var(--accent); margin-block: 8px; }

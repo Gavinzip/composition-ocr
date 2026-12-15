@@ -1,0 +1,17 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f6f5ee;color:#1e352f;font:16px/1.55 system-ui;display:grid;place-items:center;min-height:100svh}
+main{width:min(350px,88vw);padding:32px 0}
+header,h1{font-family:"Songti TC",serif}
+header{display:flex;align-items:center;gap:10px;font-size:21px;font-weight:700;letter-spacing:.06em}
+header span{display:block;width:26px;height:26px;background:repeating-linear-gradient(90deg,#fff 0 1px,transparent 1px 8px),repeating-linear-gradient(#fff 0 1px,#b33425 1px 8px);border:1px solid #fff;outline:4px solid #b33425;margin:4px}
+h1{margin:40px 0 24px;font-size:32px}
+input,button{width:100%;font:inherit;min-height:48px;border-radius:10px}
+label{display:block;margin-top:18px;font-weight:600;font-size:15px}
+input{display:block;background:#fffefa;color:inherit;border:1px solid #adbab3;padding:10px 14px;margin-top:6px;font-size:16px;font-weight:400}
+button{border:none;color:white;background:#164c40;font-weight:600;cursor:pointer}
+button:hover{background:#0d392f}
+button[type=button]{background:transparent;color:#164c40;margin-top:8px}
+button[type=button]:hover{text-decoration:underline}
+:focus-visible{outline:2px solid #247c66;outline-offset:3px}
+p{color:#a43021;min-height:24px;margin:8px 0}
+@media(prefers-reduced-motion:no-preference){button{transition:background .2s,transform .16s}button:active{transform:scale(.98)}}

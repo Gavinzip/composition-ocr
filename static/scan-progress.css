@@ -1,0 +1,68 @@
+.recognition-progress[data-state="running"] {
+  max-width: 1020px;
+  margin: 12px auto 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.recognition-progress[data-state="running"] .progress-heading strong {
+  font-size: clamp(19px, 2vw, 27px);
+}
+.scan-steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 16px 0 24px;
+  padding: 0;
+  list-style: none;
+}
+.scan-steps li {
+  padding-top: 9px;
+  color: var(--muted);
+  font-size: 13px;
+  border-top: 2px solid var(--line);
+  transition: border-color 220ms ease, color 220ms ease;
+}
+.scan-steps [data-state="active"] { color: var(--ink); border-color: #7ce8d4; }
+.scan-steps [data-state="done"] { color: #a4ccca; border-color: #3b8d80; }
+.recognition-progress:not([data-state="running"]) .scan-steps { display: none; }
+.progress-preview {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 20px;
+}
+.progress-preview img {
+  display: block;
+  max-width: 100%;
+  width: auto;
+  height: auto;
+  max-height: min(50dvh, 520px);
+  animation: paper-arrival 270ms var(--ease-out) both;
+}
+#progress-grid {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+}
+#progress-read { position: absolute; top: 0; right: 0; pointer-events: none; }
+.progress-preview:has(#progress-read:not([hidden])) { background: var(--paper); }
+.progress-preview:has(#progress-read:not([hidden])) :is(img,#progress-grid) { visibility: hidden; }
+.grid-scroll { position: relative; }
+#paper-edge { position: absolute; top: 0; right: 0; width: 100%; height: 2px; transform-origin: top right; background: var(--accent); opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  #progress-read:not([hidden]) { animation: straighten 220ms var(--ease-out) both; }
+  @keyframes straighten { from { opacity: .65; } }
+}
+[data-geometry="verified"] #progress-grid:not([hidden]) {
+  animation: grid-confirmed 640ms var(--ease-out) both;
+}
+[data-stage="revision"] #progress-grid { opacity: .46; }
+@keyframes paper-arrival { from { opacity: .35; } }
+@keyframes grid-confirmed { from { clip-path: inset(0 0 0 100%); opacity: .2; } to { clip-path: inset(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .progress-preview img, [data-geometry="verified"] #progress-grid:not([hidden]) { animation: none; }
+}

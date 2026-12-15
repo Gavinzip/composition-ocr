@@ -1,0 +1,33 @@
+<dialog id="local-settings" data-review-region="local" class="local-panel" aria-labelledby="local-title">
+  <h2 id="local-title">本機設定</h2>
+  <p class="local-caption">OpenAI 作文批改 · GPT-6 Luna</p>
+  <p id="local-source" role="status"></p>
+  <form id="local-form" autocomplete="off">
+    <label id="local-field" hidden>OpenAI API 金鑰
+      <input id="local-key" type="password" autocomplete="off" spellcheck="false" maxlength="4096" aria-describedby="local-help local-error" disabled>
+      <small id="local-help">金鑰只存這台 Mac。儲存不送稿、不測試。</small>
+    </label>
+    <p id="local-error" role="alert"></p>
+    <div class="local-actions">
+      <button id="local-cancel" type="button">取消</button>
+      <button id="local-save" class="primary" type="submit" disabled>儲存並返回</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="local-consent" class="local-panel" aria-labelledby="consent-title">
+  <h2 id="consent-title">送出這篇作文批改？</h2>
+  <p id="local-purpose"></p>
+  <p id="local-scope">原文、題目與批改要求會傳給 OpenAI。需要核對筆跡時，會再傳送相關格位的裁圖。這次批改可能收費。</p>
+  <form method="dialog" class="local-actions">
+    <button value="cancel" autofocus>先保留原稿</button>
+    <button value="send" class="primary">同意費用並送出批改</button>
+  </form>
+</dialog>
+<span id="local-feedback" role="status" hidden></span>
+
+<dialog id="luna-confirm" class="local-panel" aria-labelledby="luna-title" aria-describedby="luna-note">
+  <h2 id="luna-title">確認正文範圍</h2>
+  <p id="luna-summary" class="local-caption"></p>
+  <figure id="luna-paper" hidden><img id="luna-image" alt="本機校正後的直排正文"></figure>
+  <p id="luna-note" role="status"></p>
+</dialog>

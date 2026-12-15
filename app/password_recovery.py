@@ -1,10 +1,12 @@
 """Email recovery for the single administrator; tokens are stored as hashes."""
 import os
+import re
 import secrets
 import smtplib
 import ssl
 import time
 from email.message import EmailMessage
+from email.headerregistry import Address
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -16,8 +18,20 @@ router = APIRouter(prefix='/api/admin/recovery')
 TTL = 15 * 60
 
 
+def recovery_recipient():
+    recipient = os.environ.get('ADMIN_RECOVERY_EMAIL', '').strip()
+    if not re.fullmatch(r'[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+', recipient):
+        raise HTTPException(503, '管理員復原信箱尚未設定，請聯絡網站管理者')
+    try:
+        Address(addr_spec=recipient)
+    except ValueError:
+        raise HTTPException(503, '管理員復原信箱格式不正確，請聯絡網站管理者') from None
+    return recipient
+
+
 def mail_configuration():
-    names = ('SMTP_HOST', 'SMTP_USERNAME', 'SMTP_PASSWORD', 'SMTP_FROM', 'ADMIN_PUBLIC_URL', 'ADMIN_RECOVERY_EMAIL')
+    recovery_recipient()
+    names = ('SMTP_HOST', 'SMTP_USERNAME', 'SMTP_PASSWORD', 'SMTP_FROM', 'ADMIN_PUBLIC_URL')
     config = {name: os.environ.get(name, '').strip() for name in names}
     parsed = urlsplit(config['ADMIN_PUBLIC_URL'])
     if not all(config.values()) or parsed.scheme != 'https' or not parsed.netloc or parsed.username or parsed.query or parsed.fragment:
@@ -29,7 +43,7 @@ def send_reset_email(config, token):
     message = EmailMessage()
     message['Subject'] = '作文 OCR：重設管理員密碼'
     message['From'] = config['SMTP_FROM']
-    message['To'] = config['ADMIN_RECOVERY_EMAIL']
+    message['To'] = recovery_recipient()
     link = config['ADMIN_PUBLIC_URL'].rstrip('/') + '/admin/reset#' + token
     message.set_content(f'請於 15 分鐘內開啟以下連結，設定 root 的新密碼：\n\n{link}\n\n連結只能使用一次。若不是你提出的要求，請忽略此信；原密碼不會改變。')
     port = int(os.environ.get('SMTP_PORT', '587'))

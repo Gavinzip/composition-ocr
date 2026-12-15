@@ -1,0 +1,22 @@
+.grade-picker {position:relative;flex:none}
+#select-work .entry-title + .grade-picker {width:max-content;margin:0 auto 16px}
+.grade-picker .model-choices.control-tray {top:calc(100% + 6px);left:auto;right:0;width:180px;transform-origin:80% top;z-index:20}
+#select-work .grade-picker .model-choices button {position:relative;display:flex;align-items:center;justify-content:space-between;background:transparent;width:100%;text-align:left;padding:0 10px;font-size:14px;border:0;min-height:44px}
+#select-work #upload-reader {flex-wrap:wrap;justify-content:center}
+#select-work #upload-grade {min-height:44px}
+#revision-dialog .school-level {flex-wrap:wrap}
+#revision-dialog .school-level label[hidden] {display:none}
+@media(max-width:600px){
+  body :is(.reading-dock,.folio-bar) .title-row {flex-wrap:wrap;gap:4px}
+  body :is(.reading-dock,.folio-bar) .title-row .ocr-model-trigger {padding-inline:9px;font-size:13px}
+  #select-work #upload-reader {gap:3px}
+  #select-work #upload-reader #change-reader span {display:none}
+  #select-work #upload-reader .ocr-model-trigger {font-size:13px;padding-inline:9px}
+}
+#extra-options .account-id {display:block;padding:9px 12px;color:var(--muted);font-size:13px}
+body[data-instance=personal]:not(.workspace-open) .site-header .brand .instance-label {display:inline-block;font-size:12px}
+@media(max-width:440px){
+  #select-work #upload-reader {width:100%;gap:4px}
+  #select-work #upload-reader #price-help {margin:0}
+  body[data-instance=personal]:not(.workspace-open) .site-header .brand .instance-label {display:none}
+}

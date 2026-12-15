@@ -111,8 +111,13 @@ def recognize_columns(image, cells, template, engine, progress=None):
     active = [c for group in ordered for c in group]
     work_total = len(strips) + len(active)
     # Count actual recognition inputs across both stages; switching stages must not reset the bar.
-    column_progress = lambda n,total:progress('columns',n,total,overall_completed=n,overall_total=work_total)
-    cell_progress = lambda n,total:progress('cells',n,total,overall_completed=len(strips)+n,overall_total=work_total)
+    def column_progress(indices,total):
+        progress('columns',len(indices),total,overall_completed=len(indices),overall_total=work_total,
+                 read_positions=[ordered[i][0]['column'] for i in indices])
+
+    def cell_progress(indices,total):
+        progress('cells',len(indices),total,overall_completed=len(strips)+len(indices),overall_total=work_total,
+                 read_positions=[(active[i]['column'],active[i]['row']) for i in indices])
     column_predictions = engine.recognize(strips,progress=column_progress) if progress else engine.recognize(strips)
     crops=[crop_cell(image,c['bbox']) for c in active]
     predictions = engine.recognize(crops,progress=cell_progress) if progress else engine.recognize(crops)
