@@ -4,7 +4,7 @@
   ],
   "functions": {
     "api/index.py": {
-      "includeFiles": "{static/**,sheet_templates/**,app/**/*.py}",
+      "includeFiles": "{static/**,sheet_templates/**,app/**/*.py,app/drive_grids/**}",
       "maxDuration": 240
     }
   },

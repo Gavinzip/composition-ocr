@@ -688,3 +688,9 @@ body:has(.folio-header) .reading-dock:not(:has(.doc-ident,.reading-context:not([
   #select-work #empty-picker:has(.upload-file-choices) .file-art {width:58px;height:70px;margin-bottom:2px}
   #empty-picker .upload-file-choices {flex-direction:column;gap:4px}
 }
+
+#lesson[aria-busy=true] #lesson-grid {
+  background:repeating-linear-gradient(to left,#9bb2a655 0 1px,transparent 1px 7.6cqw,#9bb2a655 7.6cqw calc(7.6cqw + 1px),transparent calc(7.6cqw + 1px) 10.7cqw),
+             repeating-linear-gradient(to bottom,transparent 0 calc(7cqw - 1px),#9bb2a640 calc(7cqw - 1px) 7cqw);
+}
+#examples[aria-busy=true] .sample-cover:focus {opacity:.65;cursor:progress}

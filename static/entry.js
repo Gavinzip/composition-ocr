@@ -102,58 +102,98 @@ window.Lesson = (() => {
       }
       const view = OriginalFile.button('原檔');
       view.setAttribute('aria-label','查看原檔 '+item.filename);
-      view.onclick = () => OriginalFile.open(pages.get(first.id).book,1,[],view);
+      view.onclick = async () => {
+        view.disabled=true;
+        try {const book=await ensure(first.id);if(!listing.hidden)OriginalFile.open(book,1,[],view);}
+        catch {view.textContent='重新讀取原檔';}
+        finally {view.disabled=false;}
+      };
       links.append(view);
       shelf.append(entry);
     }
   }
-  async function load(){
-    if(document.body.dataset.instance!=='personal') return;
-    const response=await OCRLocal.request('/api/local/market-example');
-    if(!response.ok || !await templatesReady) throw Error();
-    const catalog = await response.json();
-    // A legacy single review cannot establish the fixed-grid source or page identity.
-    if(catalog.version!==3 || !Array.isArray(catalog.files)) throw Error();
-    for (const item of catalog.files) {
-      const file = new File([Uint8Array.from(atob(item.content),c=>c.charCodeAt(0))],item.filename,{type:'application/pdf'});
-      if(await fileSHA256(file)!==item.sha256) throw Error();
-      // The sample title ends at the first empty square after the heading.
-      // Keep isolated marks elsewhere in the column on the transcript itself.
-      const first=item.pages[0];
-      const cells=first.cells.filter(c=>c.column===first.template.columns-1).sort((a,b)=>a.row-b.row);
-      const title=EssaySource.heading(first);
-      if(title && item.title===cells.map(c=>c.text).join('')){
-        item.title=title;
-        for(const page of item.pages)page.metadata.title=title;
-      }
-      const book = {file, title:item.title, pages:item.pages};
-      const numbers = new Set(item.blank);
-      for (const page of item.pages) {
-        page.original = page.normalized;
-        validateRecord(page);
-        if (page.source.filename!==file.name || numbers.has(page.source.page) || pages.has(page.id) ||
-            page.source.total_pages!==item.pages.length+item.blank.length ||
-            page.id!==file.name.replace(/\.pdf$/i,'')+'-'+page.source.page ||
-            !OCRFixtures.matchesGridReview(page,EssaySource)) throw Error();
-        numbers.add(page.source.page);
-        pages.set(page.id,{page,book});
-      }
-      if (item.ocr_versions?.length) {
-        const versions=item.ocr_versions.map(version=>({...version,pages:version.pages.map((result,index)=>{
-          const original=item.pages[index];
-          if (!original || result.id!==original.id || result.source.page!==original.source.page ||
-              result.source.filename!==file.name) throw Error('範例模型版本與原稿頁次不符。');
-          return {...result,original:original.original,normalized:original.normalized};
-        })}));
-        book.versions=EssayBook.parse({format:'composition-book',schema_version:3,index:0,pages:item.pages,ocr_versions:versions}).versions;
-      }
+  const cloud=document.body.dataset.instance==='cloud' && document.body.dataset.source==='platform';
+  const personal=document.body.dataset.instance==='personal';
+  const pending=new Map();
+  let catalog;
+  async function read(url){
+    const response=await OCRLocal.request(url,{signal:AbortSignal.timeout(30000)});
+    if(!response.ok)throw Error('無法讀取範例，請重新登入或稍後重試。');
+    return response.json();
+  }
+  async function ensure(id){
+    if(pages.has(id))return pages.get(id).book;
+    const summary=catalog.files.find(item=>item.pages.some(p=>p.id===id));
+    if(!summary)throw Error('找不到這份範例。');
+    const name=summary.filename;
+    if(!pending.has(name)){
+      const key=name.slice(0,-4);
+      pending.set(name,read('/api/drive/'+key).then(async item=>{
+        if(item.filename!==name)throw Error('範例檔名不符。');
+        await register(item);
+      }).finally(()=>pending.delete(name)));
     }
+    await pending.get(name);
+    return pages.get(id).book;
+  }
+  async function register(item){
+    const validated=[];
+
+    const file = new File([Uint8Array.from(atob(item.content),c=>c.charCodeAt(0))],item.filename,{type:'application/pdf'});
+    if(await fileSHA256(file)!==item.sha256) throw Error();
+    // The sample title ends at the first empty square after the heading.
+    // Keep isolated marks elsewhere in the column on the transcript itself.
+    const first=item.pages[0];
+    const cells=first.cells.filter(c=>c.column===first.template.columns-1).sort((a,b)=>a.row-b.row);
+    const title=EssaySource.heading(first);
+    if(title && item.title===cells.map(c=>c.text).join('')){
+      item.title=title;
+      for(const page of item.pages)page.metadata.title=title;
+    }
+    const book = {file, title:item.title, pages:item.pages};
+    const numbers = new Set(item.blank);
+    for (const page of item.pages) {
+      page.original = page.normalized;
+      validateRecord(page);
+      if (page.source.filename!==file.name || numbers.has(page.source.page) || pages.has(page.id) ||
+          page.source.total_pages!==item.pages.length+item.blank.length ||
+          page.id!==file.name.replace(/\.pdf$/i,'')+'-'+page.source.page ||
+          !OCRFixtures.matchesGridReview(page,EssaySource)) throw Error();
+      numbers.add(page.source.page);
+      validated.push(page);
+    }
+    if (item.ocr_versions?.length) {
+      const versions=item.ocr_versions.map(version=>({...version,pages:version.pages.map((result,index)=>{
+        const original=item.pages[index];
+        if (!original || result.id!==original.id || result.source.page!==original.source.page ||
+            result.source.filename!==file.name) throw Error('範例模型版本與原稿頁次不符。');
+        return {...result,original:original.original,normalized:original.normalized};
+      })}));
+      book.versions=EssayBook.parse({format:'composition-book',schema_version:3,index:0,pages:item.pages,ocr_versions:versions}).versions;
+    }
+    for(const page of validated)pages.set(page.id,{page,book});
+  }
+  async function load(){
+    if(!personal && !cloud)return;
+    if(cloud){
+      lesson.setAttribute('aria-busy','true');
+      caption.textContent='正在載入手寫稿…';
+    }
+    if(!await templatesReady)throw Error();
+    catalog=await read(cloud?'/api/drive/index':'/api/local/market-example');
+    if(catalog.version!==3 || !Array.isArray(catalog.files))throw Error();
+    if(cloud){
+      for(const item of catalog.files)item.title=EssaySource.heading(item.heading)||item.title;
+      await ensure(catalog.defaultId);
+    }
+    else for(const item of catalog.files)await register(item);
     const featured = pages.get(catalog.defaultId);
     const paper=new Image();
     paper.src=featured.page.normalized;
     await paper.decode();
     showCatalog(catalog.files);
     display(featured.page,paper);
+    lesson.removeAttribute('aria-busy');
     record=featured.page;
     play();
     const view=OriginalFile.button('查看原檔');
@@ -165,12 +205,13 @@ window.Lesson = (() => {
   stages.forEach(b=>b.addEventListener('click',()=>{stop();set(+b.dataset.phase);}));
   reduced.addEventListener('change',play);
   const ready=load().catch(()=>{
+    lesson.removeAttribute('aria-busy');
     record=null;
     pages.clear();
     caption.textContent='手寫範例暫時無法載入。';
-    if(document.body.dataset.instance==='personal'){
+    if(personal || cloud){
       listing.innerHTML='<header><div><h1 id="examples-title" tabindex="-1">手寫批改範例</h1>'+
-        '<p role="status">本機的 Drive 範例暫時無法讀取。</p></div><button type="button">重新載入</button></header>';
+        '<p role="status">Drive 範例暫時無法讀取。</p></div><button type="button">重新載入</button></header>';
       listing.querySelector('button').onclick=()=>location.reload();
     }
   });
@@ -182,11 +223,13 @@ window.Lesson = (() => {
     }
   }
   function uploadSamples() {
+    if(cloud && record)return catalog.files.map(item=>({file:{name:item.filename},title:item.title,
+      pageCount:item.pages.length+item.blank.length,loadFile:async()=> (await ensure(item.pages[0].id)).file}));
     return [...pages.values()].filter(({page,book})=>page===book.pages[0])
       .map(({page,book})=>({file:book.file,title:book.title,pageCount:page.source.total_pages}));
   }
   return {ready,originalFor,uploadSamples,get available(){return !!record;},get defaultId(){return record?.id;},
-    has:id=>pages.has(id),copyBook(id){
+    ensure,has:id=>pages.has(id) || Boolean(cloud && record && catalog.files.some(item=>item.pages.some(p=>p.id===id))),copyBook(id){
       if(!pages.has(id)) throw Error('找不到這一頁的手寫範例。');
       const {book}=pages.get(id);
       const index=book.pages.findIndex(page=>page.id===id);

@@ -21,8 +21,14 @@ SCOPE = 'openid profile email offline_access resource.invoke chatgpt.tokens.use.
 
 
 def enabled():
-    return all(os.getenv(k,'').strip() for k in (
-        'OPENAI_CLIENT_ID','OPENAI_CLIENT_SECRET','PLAN_TOKEN_KEY')) and os.getenv('PLAN_APPROVED')=='true'
+    # The server credentials start OAuth. Only the returned grant permits billing.
+    if not all(os.getenv(k,'').strip() for k in ('OPENAI_CLIENT_ID','OPENAI_CLIENT_SECRET')):
+        return False
+    try:
+        Fernet(os.environ['PLAN_TOKEN_KEY'].encode())
+    except (KeyError,ValueError):
+        return False
+    return True
 
 
 def cipher():

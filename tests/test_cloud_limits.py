@@ -40,3 +40,25 @@ def test_review_schema_has_no_twelve_mark_ceiling():
     for schema in (luna.ManuscriptReview,essay_review.EssayResult):
         assert 'maxItems' not in schema.model_json_schema()['properties']['marks']
     assert '最多 12 處' not in essay_review.REVIEW_RULES
+
+
+def test_web_client_configuration_and_grant_binding(monkeypatch):
+    from cryptography.fernet import Fernet
+    from app import plan_auth
+    import secrets
+    monkeypatch.delenv('OPENAI_CLIENT_ID', raising=False)
+    assert not plan_auth.enabled()
+    monkeypatch.setenv('OPENAI_CLIENT_ID', secrets.token_urlsafe())
+    monkeypatch.setenv('OPENAI_CLIENT_SECRET', secrets.token_urlsafe())
+    monkeypatch.setenv('PLAN_TOKEN_KEY', 'invalid')
+    assert not plan_auth.enabled()
+    monkeypatch.setenv('PLAN_TOKEN_KEY', Fernet.generate_key().decode())
+    assert plan_auth.enabled()
+    fields = dict(access_token=secrets.token_urlsafe(), refresh_token=secrets.token_urlsafe(),
+                  token_type='Bearer', scope=plan_auth.SCOPE, expires_in=600)
+    blob = plan_auth.seal(fields, 'first')
+    assert plan_auth.unseal(blob,'first')['access_token'] == fields['access_token']
+    with pytest.raises(ValueError):
+        plan_auth.unseal(blob,'second')
+    with pytest.raises(ValueError):
+        plan_auth.seal(dict(fields,scope='openid profile email'),'first')
