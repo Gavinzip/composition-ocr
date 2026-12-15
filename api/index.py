@@ -53,3 +53,19 @@ def usage(request: Request):
         count = used(db, request.state.member_id, int(time.time()))
     return {'source':'platform','remaining':max(0, DAILY_LIMIT-count),'limit':DAILY_LIMIT,
             'configured':bool(os.getenv('OPENAI_API_KEY','').strip()),'subscription_enabled':plan_auth.enabled()}
+
+
+@app.get('/api/drive/{key}')
+def drive_sample(key: str, request: Request):
+    from fastapi.responses import FileResponse
+    if getattr(request.state, 'member_name', None) != 'demo':
+        raise HTTPException(403, '僅供示範帳號使用。')
+    folder = site_pages.ROOT / 'app' / 'drive_grids'
+    if key == 'index':
+        return FileResponse(folder / 'index.json', media_type='application/json')
+    if len(key) != 2 or not key.isascii() or not key.isdigit():
+        raise HTTPException(404)
+    path = folder / (key + '.json.gz')
+    if not path.is_file():
+        raise HTTPException(404)
+    return FileResponse(path, media_type='application/json', headers={'Content-Encoding':'gzip'})

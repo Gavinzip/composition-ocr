@@ -93,8 +93,9 @@
 
   const cloud = document.body.dataset.instance === 'cloud';
   const personal = cloud || document.body.dataset.instance === 'personal';
+  const examplesEnabled=personal && (!cloud || document.body.dataset.source==='platform');
   function updateExampleLinks() {
-    if (!personal || cloud) return;
+    if (!examplesEnabled) return;
     const onExample=!get('results').hidden && !!current()?.savedExample;
     const onCatalog=!get('examples').hidden;
     const back=get('all-examples');
@@ -107,7 +108,7 @@
     if(working || processing)link.setAttribute('aria-disabled','true');
     else link.removeAttribute('aria-disabled');
   }
-  if (personal && !cloud) {
+  if (examplesEnabled) {
     const browse=document.createElement('a');
     browse.id='browse-examples';
     browse.href='#examples';
@@ -170,7 +171,7 @@
       },
       focusOnOpen:()=>list.querySelector('button'),
     });
-    for(const {file,title,pageCount} of samples){
+    for(const {file,title,pageCount,loadFile} of samples){
       const option=document.createElement('button');
       option.type='button';
       const name=document.createElement('strong');
@@ -181,9 +182,18 @@
       option.onclick=()=>{
         if(files.length || working || preparing || processing) return;
         const version=pickingVersion;
-        choose.close(true,()=>{
+        choose.close(true,async()=>{
           if(version!==pickingVersion || files.length || entry.hidden) return;
-          selectFiles([file]);
+          let input=file;
+          if(loadFile){
+            trigger.disabled=true;
+            trigger.textContent='正在讀取 '+file.name;
+            try {input=await loadFile();}
+            catch {get('upload-error').textContent='範例讀取失敗，請重新選擇。';return;}
+            finally {trigger.disabled=false;trigger.textContent='選擇 Drive 範例';}
+            if(version!==pickingVersion || files.length || entry.hidden || working || processing)return;
+          }
+          selectFiles([input]);
           const status=get('preparation');
           status.tabIndex=-1;
           status.focus({preventScroll:true});
@@ -465,7 +475,7 @@
     const hash=location.hash;
     if (hash==='#upload') return showPicker();
     const match = /^#example(?:s|(?:\/([\w-]+))?)$/.exec(hash);
-    if (personal && !cloud && match) {
+    if (examplesEnabled && match) {
       await window.Lesson.ready;
       if (location.hash !== hash) return;
       if (working || processing) {routePending=true;return;}
@@ -473,6 +483,13 @@
       const results=get('results');
       const id = match[1] || window.Lesson.defaultId;
       if (hash !== '#examples' && window.Lesson.has(id)) {
+        if(cloud){
+          catalog.setAttribute('aria-busy','true');
+          try {await Lesson.ensure(id);}
+          catch {catalog.querySelector('header p').textContent='範例暫時無法讀取，請重試。';location.hash='examples';return;}
+          finally {catalog.removeAttribute('aria-busy');}
+          if(hash!==location.hash || working || processing)return;
+        }
         const fromCatalog=!catalog.hidden;
         return loadRecord(null,id,()=>changeExampleView(animate && fromCatalog && location.hash===hash ? 'forward' : '',
           catalog,results,()=>{ if(location.hash===hash)showResults(); }));
@@ -565,7 +582,7 @@
     }
     if (personal) {
       showReaderPrices();
-      window.Lesson.ready.then(() => {if(!cloud)showDrivePicker();updateSubmit();});
+      window.Lesson.ready.then(() => {if(examplesEnabled)showDrivePicker();updateSubmit();});
     }
     Grades.mountUpload();
     setBusy(false);

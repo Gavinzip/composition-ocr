@@ -50,3 +50,6 @@ app/examples/
 
 !app/plan_auth.py
 !app/plan_routes.py
+!app/drive_grids
+!app/drive_grids/index.json
+!app/drive_grids/*.json.gz
