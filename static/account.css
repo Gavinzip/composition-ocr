@@ -15,3 +15,6 @@ button[type=button]:hover{text-decoration:underline}
 :focus-visible{outline:2px solid #247c66;outline-offset:3px}
 p{color:#a43021;min-height:24px;margin:8px 0}
 @media(prefers-reduced-motion:no-preference){button{transition:background .2s,transform .16s}button:active{transform:scale(.98)}}
+.plan{margin-top:24px;padding-top:18px;border-top:1px solid #d7dfd7}
+.plan small{display:block;color:#485e57;line-height:1.7}
+.plan button{border:1px solid #164c40;margin-bottom:10px}

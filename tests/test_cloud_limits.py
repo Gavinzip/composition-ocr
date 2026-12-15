@@ -16,3 +16,27 @@ def test_no_silent_billing(monkeypatch):
         with pytest.raises(HTTPException) as exc:
             provider_headers(member,source)
         assert exc.value.status_code == code
+
+
+def test_plan_scope_is_mandatory():
+    from app.plan_auth import seal
+    with pytest.raises(ValueError):
+        seal({'scope':'openid profile email','refresh_token':'unused'}, 'owner')
+
+
+def test_plan_request_contract():
+    from app.services.plan_transport import plan_request, complete
+    req=plan_request({'input':'text','max_output_tokens':500,'store':True,'model':'gpt-6.1-terra'})
+    assert req['stream'] and not req['store'] and 'max_output_tokens' not in req
+    assert req['input'][0]['role']=='user'
+    with pytest.raises(ValueError):
+        complete(['data: [DONE]'])
+
+
+def test_review_schema_has_no_twelve_mark_ceiling():
+    from app import luna, essay_review
+    from app.services import openai_response
+    assert luna.READERS['terra']==openai_response.GRADER=='gpt-6.1-terra'
+    for schema in (luna.ManuscriptReview,essay_review.EssayResult):
+        assert 'maxItems' not in schema.model_json_schema()['properties']['marks']
+    assert '最多 12 處' not in essay_review.REVIEW_RULES

@@ -114,6 +114,7 @@ if(document.body.dataset.member){
     try{
       const response=await fetch('/api/account/logout',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
       if(!response.ok) throw Error();
+      if((await response.json()).revoked===false)alert('本站已解除連接。遠端撤銷未確認，請在 ChatGPT 設定核對。');
       channel.postMessage('logout');
       location.replace('/account');
     } catch {alert('登出失敗，請再試一次。')}

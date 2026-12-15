@@ -5,7 +5,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import accounts, luna, site_pages, site_access
+from app import accounts, luna, site_pages, site_access, plan_auth, plan_routes
 from app.cloud_usage import CloudUsage, DAILY_LIMIT, used
 from app.main import document_pages
 from contextlib import closing
@@ -16,11 +16,12 @@ app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.state.demo_only = True
 app.middleware('http')(site_access.gate)
 app.include_router(accounts.router)
+app.include_router(plan_routes.router)
 app.include_router(site_pages.router)
 
 
 def authorize(request: Request):
-    if getattr(request.state,'member_name',None) != 'demo':
+    if not getattr(request.state,'member_id',None):
         raise HTTPException(401, '請先登入。')
     if request.headers.get('origin') != str(request.base_url).rstrip('/'):
         raise HTTPException(403,'請從本站操作。')
@@ -40,7 +41,15 @@ def samples():
 
 @app.get('/api/usage')
 def usage(request: Request):
+    if request.state.member_name!='demo':
+        if not plan_auth.enabled():
+            raise HTTPException(403,'本站尚未開通個人訂閱。')
+        from app.services import plan_transport
+        with closing(accounts.connect()) as db, db:
+            headers=plan_auth.headers(db,request.state.member_id)
+        return {'source':'subscription','configured':True,'subscription_enabled':True,
+                'models':plan_transport.catalog(headers)}
     with closing(accounts.connect()) as db:
         count = used(db, request.state.member_id, int(time.time()))
     return {'source':'platform','remaining':max(0, DAILY_LIMIT-count),'limit':DAILY_LIMIT,
-            'configured':bool(os.getenv('OPENAI_API_KEY','').strip()),'subscription_enabled':False}
+            'configured':bool(os.getenv('OPENAI_API_KEY','').strip()),'subscription_enabled':plan_auth.enabled()}

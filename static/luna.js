@@ -66,7 +66,7 @@
       file:page.file, source, name:source.filename, confirmed:true, templateId:t.id, templateChosen:true,
       titleColumn:t.excluded_columns.length ? t.columns - t.excluded_columns[0] : 0,
       corners:result.corners, essayOptions:options, result, view:'manuscript',
-      revisionRunning:true, revisionStatus:'Luna 正在逐句批改'
+      revisionRunning:true, revisionStatus:'Terra 正在逐句批改'
     };
   }
 

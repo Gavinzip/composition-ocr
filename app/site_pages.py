@@ -13,11 +13,16 @@ def home(request:Request):
         from html import escape
         from fastapi.responses import HTMLResponse
         page=(ROOT/'static/index.html').read_text(encoding='utf-8')
-        page=page.replace('<body ',f'<body data-member="{request.state.member_id}" ')
-        page=page.replace('</nav>',f'<button type="button" id="logout">{escape(request.state.member_name)} · 登出</button></nav>',1)
+        personal_plan = getattr(request.app.state,'demo_only',False) and request.state.member_name.startswith('plan_')
+        source = 'subscription' if personal_plan else 'platform'
+        label = '解除 ChatGPT 並登出' if personal_plan else escape(request.state.member_name)+' · 登出'
+        page=page.replace('<body ',f'<body data-member="{request.state.member_id}" data-source="{source}" ')
+        page=page.replace('</nav>',f'<button type="button" id="logout">{label}</button></nav>',1)
         if getattr(request.app.state,'demo_only',False):
             from app.cloud_page import workbench
             page = workbench(page)
+            if personal_plan:
+                page=page.replace('使用平台額度','使用個人 ChatGPT 訂閱')
         return HTMLResponse(page)
     return FileResponse(ROOT/'static/index.html', headers={'Cache-Control':'no-store'})
 

@@ -47,3 +47,6 @@ app/examples/
 !.python-version
 !public
 !public/.gitkeep
+
+!app/plan_auth.py
+!app/plan_routes.py

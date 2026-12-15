@@ -22,7 +22,6 @@ def used(db, member, now):
 
 
 def provider_headers(member, source):
-    # Future delegated credentials must be resolved by verified member ID.
     # A missing grant must never silently consume the platform balance.
     if not member or source != 'platform':
         raise HTTPException(403, '尚未取得個人訂閱授權。')
@@ -36,7 +35,11 @@ class CloudUsage:
     def __init__(self, request):
         self.session = fingerprint(request.cookies[accounts.COOKIE])
         self.member = request.state.member_id
-        self.source = request.headers.get('x-usage-source', 'platform')
+        self.source = 'platform' if request.state.member_name=='demo' else 'subscription'
+        if request.headers.get('x-usage-source','platform') != self.source:
+            raise HTTPException(409,'帳號或額度來源已更換，請重新載入。未送出。')
+        if self.source=='subscription' and request.headers.get('x-member-id')!=str(self.member):
+            raise HTTPException(409,'個人帳號已更換，請重新載入。未送出。')
         self.path = request.url.path
 
     def issue(self, digest):
@@ -60,6 +63,10 @@ class CloudUsage:
         return bytes(row[0])
 
     def reserve(self):
+        if self.source=='subscription':
+            from app import plan_auth
+            with closing(accounts.connect()) as db, db:
+                return plan_auth.headers(db,self.member)
         headers = provider_headers(self.member, self.source)
         with closing(accounts.connect()) as db, db:
             db.execute('SELECT pg_advisory_xact_lock(%s::bigint)', (self.member,))

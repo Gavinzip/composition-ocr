@@ -4,7 +4,7 @@ window.Submission = (() => {
   // USD estimates only. The 16-page OCR sample and the one-essay grading
   // example have different billing units. Round only when displaying.
   const perPage = Object.freeze({luna:0.00119820625,terra:0.008586125,sol:0.017172875,reducto:0.002});
-  const perEssay = (2482 * .10 + 768 * .50) / 1e6;
+  const perEssay = 0.011703;
   function estimate(reader, pages, essays) {
     if (!Object.hasOwn(perPage,reader)) throw Error('找不到讀圖費率。');
     const rate=perPage[reader];
