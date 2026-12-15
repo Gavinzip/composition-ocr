@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>登入 · 作文批改</title><link rel="stylesheet" href="/static/account.css">
+<script defer src="/static/account.js"></script></head>
+<body><main>
+<header><span aria-hidden="true"></span>作文批改</header>
+<h1>登入工作台</h1>
+<form>
+<label>帳號<input name="name" autocomplete="username" required minlength="3" maxlength="24" pattern="[A-Za-z0-9_一-龥]{3,24}" placeholder="3–24 個中文字、英數或底線"></label>
+<label>密碼<input name="password" type="password" autocomplete="current-password" required minlength="10" maxlength="128" placeholder="至少 10 個字元"></label>
+<p role="alert"></p><button type="submit">登入</button>
+<button type="button">建立新帳號</button>
+</form></main></body></html>

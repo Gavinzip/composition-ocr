@@ -120,7 +120,7 @@ def correct(cells, columns, vision_context=None):
     except HTTPException:
         return {'status':'not_configured','message':'尚未設定 AI 服務；保留原始 OCR。','edits':[],'uncertain':[]}
     try:
-        row=db.execute("SELECT * FROM settings WHERE secret IS NOT NULL ORDER BY CASE provider WHEN 'openrouter' THEN 0 ELSE 1 END LIMIT 1").fetchone()
+        row=db.execute("SELECT * FROM settings WHERE secret IS NOT NULL AND provider IN ('openrouter','deepseek') ORDER BY CASE provider WHEN 'openrouter' THEN 0 ELSE 1 END LIMIT 1").fetchone()
         if row is None:return {'status':'not_configured','message':'尚未設定 AI 金鑰；保留原始 OCR。','edits':[],'uncertain':[]}
         provider,model,key=row['provider'],row['model'],cipher.decrypt(row['secret']).decode()
     finally:db.close()

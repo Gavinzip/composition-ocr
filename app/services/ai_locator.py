@@ -8,6 +8,7 @@ import httpx
 from fastapi import HTTPException
 from app.admin import store, PROVIDER_URLS
 from app.services.image_processor import normalize
+from app.services.printed_lattice import detect_lattice
 from app.services.blank_detector import content_mask, is_blank
 
 
@@ -136,6 +137,24 @@ def validate_geometry(image, body, template):
             occupied+=not is_blank(warped[y0:y1,x0:x1],template.get('blank_threshold',.008),mask[y0:y1,x0:x1])
         if occupied>template['rows']*.6: title=0
     return points.tolist(), title
+
+
+def locate_printed_grid(image, candidates):
+    """Infer geometry first. Only then choose a supported transcription format."""
+    lattice = detect_lattice(image)
+    if not lattice:
+        return None
+    template = next((t for t in candidates if t['columns'] == lattice['columns']
+                     and t['rows'] == lattice['rows']), None)
+    if not template:
+        return None
+    q = lattice['polygons']
+    bounds = np.array([q[0, 0, 0], q[-1, 0, 1], q[-1, -1, 2], q[0, -1, 3]])
+    excluded = template['excluded_columns']
+    return {'status': 'completed', 'template_id': template['id'], 'corners': bounds.tolist(),
+            'title_column': template['columns'] - excluded[0] if excluded else 0,
+            'message': '已沿原稿印刷格線逐格定位。', 'stage': 'location',
+            'lattice': lattice}
 
 
 def locate(image, template=None, *, candidates=None, progress=None):

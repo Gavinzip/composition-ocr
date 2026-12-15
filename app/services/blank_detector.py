@@ -1,6 +1,8 @@
 import cv2
 import numpy as np
 
+from app.services.cell_segmenter import crop_cell
+
 
 def content_mask(image, template):
     """Identify printed lines across cells, without altering the original OCR image."""
@@ -29,6 +31,11 @@ def is_blank(crop, threshold, ink_mask=None, small_marks=True):
         ink = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)[1]
     else:
         ink = ink_mask
+    return _ink_strength(ink, threshold, small_marks, ink_mask is not None) == 0
+
+
+def _ink_strength(ink, threshold, small_marks=True, masked=True):
+    """Separate isolated specks/possible punctuation from full strokes."""
     # Residual printed grid edges must not turn otherwise empty cells into text.
     h,w = ink.shape
     # A long central stroke can be the handwritten character 一. Only clean edges.
@@ -49,12 +56,13 @@ def is_blank(crop, threshold, ink_mask=None, small_marks=True):
             if near_edge and abs(x1-x0)<=max(2,round(w*.05)) and abs(y1-y0)>=round(h*.75):
                 cv2.line(vertical,(x0,y0),(x1,y1),255,max(3,round(w*.08)))
     ink = cv2.subtract(ink,cv2.bitwise_or(horizontal,vertical))
-    if ink_mask is None:
-        return cv2.countNonZero(ink) / ink.size < threshold
+    if not masked:
+        return 2 if cv2.countNonZero(ink) / ink.size >= threshold else 0
     # Tiny punctuation occupies less area than a character. Retain compact ink
     # components rather than discarding every cell below the density threshold.
     _, _, stats, centers = cv2.connectedComponentsWithStats(ink, 8)
     minimum = max(3, round(ink.size * threshold / (4 if small_marks else 1)))
+    strength = 0
     for (x,y,width,height,area), center in zip(stats[1:], centers[1:]):
         # Oversized title lettering can spill a short fragment across a boundary.
         # It belongs to the neighbouring title cell, not an additional title glyph.
@@ -64,5 +72,22 @@ def is_blank(crop, threshold, ink_mask=None, small_marks=True):
         if (x < 3 or x + width > w - 3) and height >= h * .4 and width < w * .12:
             continue
         if area >= minimum and 2 < center[0] < w - 2 and 2 < center[1] < h - 2:
-            return False
-    return True
+            if area >= ink.size * threshold * 1.25 or max(width/w,height/h) >= .27:
+                return 2
+            strength = 1
+    return strength
+
+
+def mark_occupancy(cells, mask, threshold):
+    """Keep tiny trailing marks next to writing, never propagate a chain of dust.
+
+    An ink speck in an otherwise blank region can be as big as a punctuation
+    mark. Use the preceding writing cell, including across a column break.
+    Only the OCR slot list changes. All original polygons and ink are retained.
+    """
+    previous = 0
+    for cell in sorted(cells, key=lambda c: (-c['column'], c['row'])):
+        body = not cell['excluded']
+        current = _ink_strength(crop_cell(mask, cell['bbox']), threshold, body)
+        cell['blank'] = current == 0 or (body and current == 1 and previous != 2)
+        previous = current if body else 0

@@ -1,5 +1,6 @@
 """Single administrator, durable encrypted provider settings, and revocable sessions."""
 from typing import Literal
+from app.services import openai_response
 import hashlib
 import hmac
 import os
@@ -20,19 +21,12 @@ _lock = threading.Lock()
 COOKIE = 'composition_admin'
 
 
-def password_hash(password):
-    salt = secrets.token_bytes(16)
-    digest = hashlib.scrypt(password.encode(), salt=salt, n=16384, r=8, p=1)
-    return salt.hex() + ':' + digest.hex()
-
-
-def verify_password(password, encoded):
-    salt, digest = encoded.split(':')
-    actual = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=16384, r=8, p=1)
-    return hmac.compare_digest(actual.hex(), digest)
+from app.passwords import password_hash, verify_password, fingerprint
 
 
 def store():
+    if os.environ.get('OCR_ADMIN_DISABLED') == '1':
+        raise HTTPException(503, '本機工作台不使用管理資料庫。')
     directory = Path(os.environ.get('ADMIN_DATA_DIR', 'data')).resolve()
     directory.mkdir(parents=True, exist_ok=True)
     with _lock:
@@ -63,12 +57,9 @@ def store():
             key_path.chmod(0o600)
         db.execute("INSERT OR IGNORE INTO settings VALUES ('openrouter','qwen/qwen-plus',NULL)")
         db.execute("INSERT OR IGNORE INTO settings VALUES ('deepseek','deepseek-chat',NULL)")
+        db.execute("INSERT OR IGNORE INTO settings VALUES ('openai',?,NULL)", (openai_response.MODEL,))
         db.commit()
     return db, Fernet(key_path.read_bytes())
-
-
-def fingerprint(token):
-    return hashlib.sha256(token.encode()).hexdigest()
 
 
 def config_signature(row):
@@ -132,6 +123,7 @@ class Provider(BaseModel):
 class Settings(BaseModel):
     openrouter: Provider
     deepseek: Provider
+    openai: Provider | None = None
 
 
 class PerformancePreference(BaseModel):
@@ -305,16 +297,21 @@ def settings(request: Request, response: Response):
 PROVIDER_URLS = {
     'openrouter':'https://openrouter.ai/api/v1/chat/completions',
     'deepseek':'https://api.deepseek.com/chat/completions',
+    'openai':openai_response.URL,
 }
 
 
 def probe_provider(provider, model, key):
     """Small real text request; never forwards a student's image or upstream error body."""
     try:
-        with httpx.Client(timeout=httpx.Timeout(40,connect=5), follow_redirects=False) as client:
-            response=client.post(PROVIDER_URLS[provider], headers={'Authorization':'Bearer '+key},
-                json={'model':model,'messages':[{'role':'user','content':'Reply only OK.'}],
-                      'max_tokens':16,'stream':False})
+        if provider == 'openai':
+            response = openai_response.send(model, {'Authorization': 'Bearer '+key}, 'Reply only OK.',
+                                            max_output_tokens=32, timeout=40)
+        else:
+            with httpx.Client(timeout=httpx.Timeout(40,connect=5), follow_redirects=False) as client:
+                response=client.post(PROVIDER_URLS[provider], headers={'Authorization':'Bearer '+key},
+                    json={'model':model,'messages':[{'role':'user','content':'Reply only OK.'}],
+                          'max_tokens':16,'stream':False})
     except httpx.TimeoutException:
         return 'timeout','連線逾時，請稍後重試',None
     except (httpx.HTTPError, ValueError):
@@ -338,8 +335,12 @@ def probe_provider(provider, model, key):
             if error_code in errors:
                 status,message=errors[error_code];return status,message,error_code
             return 'provider_error','API 回傳服務錯誤，請稍後重試',code
-        message=body['choices'][0]['message']
-        if not (message.get('content') or message.get('reasoning_content')):
+        if provider == 'openai':
+            text = openai_response.output_text(body)
+        else:
+            message=body['choices'][0]['message']
+            text = message.get('content') or message.get('reasoning_content')
+        if not text:
             return 'response_error','API 未回傳可用文字，請重新測試或檢查模型',code
     except (ValueError,KeyError,IndexError,TypeError,AttributeError):
         return 'response_error','API 回應格式不符，請檢查模型設定',code
@@ -385,7 +386,11 @@ def update_settings(body: Settings, request: Request):
     db, cipher = store()
     try:
         authorize(request, db, True)
-        for name, provider in [('openrouter',body.openrouter),('deepseek',body.deepseek)]:
+        for name, provider in [('openrouter',body.openrouter),('deepseek',body.deepseek),('openai',body.openai)]:
+            if provider is None:
+                continue
+            if name == 'openai' and provider.model != openai_response.MODEL:
+                raise HTTPException(400, '作文批改模型為 GPT-6 Luna')
             if not provider.model.strip() or any(ch.isspace() for ch in provider.model):
                 raise HTTPException(400, '模型名稱不可包含空白')
             if provider.remove_key and provider.api_key:

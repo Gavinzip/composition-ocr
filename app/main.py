@@ -11,10 +11,11 @@ from pydantic import BaseModel, Field
 import threading
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from app.services.image_processor import decode_image, detect_corners, normalize
-from app.services.grid_detector import build_grid
+from app.services.image_processor import decode_image, normalize
+from app.services.grid_detector import build_grid, project_grid, rectify_lattice
 from app.services.cell_segmenter import crop_cell
-from app.services.blank_detector import is_blank, content_mask
+from app.services.scan_streaks import filter_streaks
+from app.services.blank_detector import is_blank, content_mask, mark_occupancy
 from app.services.context_aligner import recognize_columns, review_columns, REVIEW_POLICY, apply_vision_context
 from app.services.ocr_engine import engine
 from app.services.document_pages import split_pages
@@ -23,7 +24,8 @@ from app.services.sample_calibration import calibrate_pages
 from app.admin import router as admin_router, same_origin
 from app.services.sentence_ai import correct as correct_sentences
 from app.services.vision_ai import recognize as recognize_vision
-from app.services.ai_locator import locate as locate_ai
+from app.services.ai_locator import locate as locate_ai, locate_printed_grid
+from app.essay_review import router as essay_router
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -48,7 +50,10 @@ app = FastAPI(title='作文格位核對 V2', lifespan=lifespan)
 from app.site_access import gate
 app.middleware('http')(gate)
 app.mount('/static', StaticFiles(directory=ROOT/'static'), name='static')
+from app.accounts import router as accounts_router
+app.include_router(accounts_router)
 app.include_router(admin_router)
+app.include_router(essay_router)
 from app.password_recovery import router as recovery_router
 app.include_router(recovery_router)
 
@@ -81,17 +86,8 @@ def admin_page():
 def password_reset_page():
     return FileResponse(ROOT/'static/password-reset.html', headers={'Cache-Control':'no-store', 'Referrer-Policy':'no-referrer'})
 
-@app.get('/')
-def home():
-    return FileResponse(ROOT/'static/index.html', headers={'Cache-Control':'no-store'})
-
-@app.get('/health')
-def health():
-    return {'status':'ok','version':'2.0.0'}
-
-@app.get('/api/templates')
-def templates():
-    return [json.loads(p.read_text(encoding='utf-8')) for p in sorted((ROOT/'sheet_templates').glob('*.json'))]
+from app.site_pages import router as site_router, home, health, templates
+app.include_router(site_router)
 
 
 class SentenceCell(BaseModel):
@@ -186,46 +182,84 @@ def analyze(file:UploadFile=File(...),template_id:str=Form('composition_600'),
     return analyze_image(data,template_id,corners,run_ocr,confirmed,title_column)
 
 
-def analyze_image(data,template_id,corners='',run_ocr=False,confirmed=False,title_column=-1,progress=None,vision_first=False):
+def analyze_image(data,template_id,corners='',run_ocr=False,confirmed=False,title_column=-1,progress=None,vision_first=False,
+                  *, lattice=None, include_pixels=False):
     started=time.monotonic()
     if len(data)>15*1024*1024: raise HTTPException(413,'圖片不可超過 15 MB')
-    template=next((t for t in templates() if t['id']==template_id),None)
+    if run_ocr and not confirmed: raise HTTPException(400,'請先確認正文四角與格位')
+    try:
+        image = decode_image(data)
+    except (ValueError, cv2.error) as exc:
+        raise HTTPException(400, {'code':'invalid_image','message':'請換清晰完整的正文原圖，未送出。'}) from exc
+    available = templates()
+    if lattice is None:
+        # Re-opening an automatic result submits its four outside corners.
+        # Rebuild the same measured cells instead of evenly dividing that box.
+        found = locate_printed_grid(image, available)
+        if not corners:
+            if not found:
+                raise HTTPException(422, {'code':'grid_not_found',
+                    'message':'無法確認完整的 400 或 600 格稿紙。請核對原圖與格數，未送出。'})
+            if template_id not in ('auto', found['template_id']):
+                raise HTTPException(422, {'code':'grid_mismatch',
+                    'message':'所選格數與原稿不同，請核對規格。未送出。'})
+            template_id = found['template_id']
+            corners = json.dumps(found['corners'])
+            lattice = found['lattice']
+        elif found and found['template_id'] == template_id:
+            try:
+                if json.loads(corners) == found['corners']:
+                    lattice = found['lattice']
+            except ValueError as exc:
+                raise HTTPException(400,'請確認正文四角') from exc
+    template=next((t for t in available if t['id']==template_id),None)
     if template is None: raise HTTPException(400,'未知稿紙模板')
     if not -1<=title_column<=template['columns']: raise HTTPException(400,'標題欄超出範圍')
     if title_column>=0:
         template['excluded_columns']=[template['columns']-title_column] if title_column else []
-    if run_ocr and not confirmed: raise HTTPException(400,'請先確認正文四角與格位')
+    cells=build_grid(template)
     try:
-        image=decode_image(data)
-        points,notice=detect_corners(image)
-        if corners:
-            points=json.loads(corners)
+        points=json.loads(corners)
+        height, width = image.shape[:2]
+        if lattice is not None:
+            notice='已沿原稿印刷格線逐格定位。'
+            normalized,layout=rectify_lattice(image,cells,template,lattice)
+        else:
             notice='已使用手動選取的正文四角'
-        normalized,matrix=normalize(image,points,template)
+            normalized,matrix=normalize(image,points,template)
+            inverse=np.linalg.inv(matrix)
+            layout = project_grid(template, inverse, width, height)
     except (ValueError,TypeError,cv2.error) as exc:
         raise HTTPException(400,str(exc)) from exc
-    cells=build_grid(template)
-    # Use a page-level mask for occupancy only; OCR still receives the untouched scan.
+    # Estimate occupancy before filtering so a trailing punctuation mark keeps its context.
     ink=content_mask(normalized,template)
-    inverse=np.linalg.inv(matrix)
+    if run_ocr and progress:
+        scale = min(1, 640 / max(normalized.shape[:2]))
+        paper = cv2.resize(normalized, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+        progress('preparing', 0, 0, scan_layout=layout,
+                 scan_paper={'image':image_data(paper),'roi':template['roi']})
     for cell in cells:
         cell['excluded']=cell['column'] in template['excluded_columns']
         cell['role']='title' if cell['excluded'] else 'body'
         # Rescue small prose punctuation; title letters keep the stricter ink minimum
         # so isolated scanner specks cannot create extra title characters.
-        cell['blank']=bool(is_blank(crop_cell(normalized,cell['bbox']),template['blank_threshold'],
-                                  crop_cell(ink,cell['bbox']),small_marks=cell['role']=='body'))
         cell['needs_review']=False
         cell['reference_text']=None
-        x0,y0,x1,y1=cell['bbox']
-        cell['original_polygon']=cv2.perspectiveTransform(np.float32([[[x0,y0],[x1,y0],[x1,y1],[x0,y1]]]),inverse)[0].tolist()
+        if lattice is None:
+            cell['blank']=bool(is_blank(crop_cell(normalized,cell['bbox']),template['blank_threshold'],
+                                      crop_cell(ink,cell['bbox']),small_marks=cell['role']=='body'))
+            x0,y0,x1,y1=cell['bbox']
+            cell['original_polygon']=cv2.perspectiveTransform(np.float32([[[x0,y0],[x1,y0],[x1,y1],[x0,y1]]]),inverse)[0].tolist()
+    if lattice is not None:
+        mark_occupancy(cells,ink,template['blank_threshold'])
+    scan = filter_streaks(cells, ink, normalized, template['blank_threshold'])
     results=[]; vision=None
     prepared=time.monotonic()
     if run_ocr:
-        if vision_first: vision=recognize_vision(normalized,cells,template,progress)
+        if vision_first: vision=recognize_vision(scan,cells,template,progress)
         try:
             if not vision or vision['status']!='completed':
-                results=recognize_columns(normalized,cells,template,engine,progress)
+                results=recognize_columns(scan,cells,template,engine,progress)
         except Exception as exc:
             logging.exception('OCR failed')
             raise HTTPException(503,'OCR 啟動或辨識失敗，請檢查模型及部署記錄') from exc
@@ -247,7 +281,7 @@ def analyze_image(data,template_id,corners='',run_ocr=False,confirmed=False,titl
         for item in correction.get('uncertain',[]):
             by_id[item['cell_id']].update(needs_review=True,ai_uncertain=True,ai_reason=item['reason'])
     title=''.join(cell['text'] for cell in sorted(cells,key=lambda c:(-c['column'],c['row'])) if cell['role']=='title').strip()
-    result={'schema_version':2,'template':template,'corners':points,'notice':notice,
+    result={'schema_version':2,'template':template,'corners':points,'notice':notice,'scan_layout':layout,
             'metadata':{'title':title,'seat_number':'','title_source':'grid' if template['excluded_columns'] else 'manual'},
             'ocr_completed':run_ocr,'recognition_source':('vision_ai' if visual else 'vision_context_ai' if contextual else 'paddleocr') if run_ocr else None,
             'review_policy':REVIEW_POLICY if run_ocr else None,'columns':results,'original':image_data(image),
@@ -266,28 +300,48 @@ def analyze_image(data,template_id,corners='',run_ocr=False,confirmed=False,titl
         correction=vision['correction']
         if correction.get('provider'):
             result['ai_runs'].append({k:v for k,v in correction.items() if k in ('provider','model','status','usage','api_calls')})
-    return result
+    return (result, scan) if include_pixels else result
 
 
 @app.post('/api/ocr-jobs',status_code=202)
-def start_ocr(file:UploadFile=File(...),template_id:str=Form('composition_600'),
+def start_ocr(request:Request,file:UploadFile=File(...),template_id:str=Form('composition_600'),
               corners:str=Form(''),confirmed:bool=Form(False),title_column:int=Form(-1),automatic:bool=Form(False),vision_first:bool=Form(False)):
     data=file.file.read(15*1024*1024+1)
-    if template_id=='auto':
+    local = hasattr(request.state, 'local_settings')
+
+    def locate(image, available, progress=None, chosen=None):
+        found = locate_printed_grid(image, available)
+        if found:
+            return found
+        if local:
+            raise HTTPException(422, {'code':'grid_not_found',
+                                     'message':'找不到完整的稿紙格線。請確認格數，或換一張四邊完整、格線清楚的照片。'})
+        return locate_ai(image, chosen) if chosen else locate_ai(image,candidates=available,progress=progress)
+
+    if local or template_id=='auto':
         if len(data)>15*1024*1024: raise HTTPException(413,'圖片不可超過 15 MB')
         try: image=decode_image(data)
-        except (ValueError,cv2.error) as exc: raise HTTPException(400,str(exc)) from exc
+        except (ValueError,cv2.error) as exc:
+            if local:
+                message = str(exc) if isinstance(exc,ValueError) else '無法讀取圖片'
+                raise HTTPException(400,{'code':'invalid_image','message':message+'。請換一張清晰的原圖。'}) from exc
+            raise HTTPException(400,str(exc)) from exc
+    if template_id=='auto':
         def automatic_page(progress):
-            location=locate_ai(image,candidates=templates(),progress=progress)
+            available = templates()
+            progress('locating',0,1)
+            location = locate(image, available, progress=progress)
             if location['status']!='completed':
                 raise HTTPException(422,'全自動定位未完成：'+location['message']+'。原圖已保留，可重新執行。')
             result=analyze_image(data,location['template_id'],json.dumps(location['corners']),True,True,
-                                 location['title_column'],progress,True)
+                                 location['title_column'],progress,not local,lattice=location.pop('lattice',None))
             result['ai_location']=location
             result['notice']=location['message']
-            result.setdefault('ai_runs',[]).insert(0,{k:v for k,v in location.items()
+            result.setdefault('ai_runs',[])
+            if location.get('provider'):
+                result['ai_runs'].insert(0,{k:v for k,v in location.items()
                                                      if k in ('provider','model','status','usage','reported_usage','api_calls','stage')})
-            if not result.get('ai_correction'):
+            if not local and not result.get('ai_correction'):
                 progress('ai',0,1,overall_completed=95,overall_total=100)
                 correction=correct_sentences(result['cells'],result['template']['columns'])
                 result['ai_correction']=correction
@@ -304,38 +358,53 @@ def start_ocr(file:UploadFile=File(...),template_id:str=Form('composition_600'),
                     by_id[item['cell_id']].update(needs_review=True,ai_uncertain=True,ai_reason=item['reason'])
             result['automatic_review']=True
             return result
-        try: key=jobs.submit(automatic_page,timing_group='auto')
+        try: key=jobs.submit(automatic_page,owner=getattr(request.state,'member_id',None),timing_group='auto')
         except ValueError as exc: raise HTTPException(429,str(exc)) from exc
         return {'job_id':key,'initial':None}
     if not confirmed:raise HTTPException(400,'請先確認正文四角與格位')
-    initial=analyze_image(data,template_id,corners,False,False,title_column)
-    if automatic and not corners and initial['notice'].startswith('未找到可靠外框'):
-        location=locate_ai(decode_image(data),initial['template'])
+    lattice=None
+    if automatic and not corners:
+        if not local:
+            image = decode_image(data)
+        available = templates()
+        chosen = next((t for t in available if t['id']==template_id),None)
+        if chosen is None: raise HTTPException(400,'未知稿紙模板')
+        location = locate(image, available, chosen=chosen)
+        if location.get('template_id',template_id) != template_id:
+            cells = 400 if location['template_id'] == 'composition_400' else 600
+            message = f'這頁是 {cells} 格，和選取的 {chosen["columns"] * chosen["rows"]} 格不符。'
+            if local:
+                raise HTTPException(422, {'code':'grid_mismatch','message':message+f'請選 {cells} 格，再按重新辨識。'})
+            raise HTTPException(422, message+f'請在下方「稿紙格數」改選 {cells} 格，再按重新辨識。')
         if location['status']!='completed':
             raise HTTPException(422,'無法可靠定位作文格線：'+location['message']+'。請在進階設定重選正文四角，確認後重新辨識。')
         corners=json.dumps(location['corners'])
         title_column=location['title_column']
-        initial=analyze_image(data,template_id,corners,False,False,title_column)
+        lattice=location.pop('lattice',None)
+        initial=analyze_image(data,template_id,corners,False,False,title_column,lattice=lattice)
         initial['notice']=location['message']
         initial['ai_location']=location
+    else:
+        initial=analyze_image(data,template_id,corners,False,False,title_column)
     def recognize_page(progress):
-        result=analyze_image(data,template_id,corners,True,True,title_column,progress,vision_first)
+        result=analyze_image(data,template_id,corners,True,True,title_column,progress,vision_first and not local,lattice=lattice)
         if initial.get('ai_location'):
             result['ai_location']=initial['ai_location']
             result['notice']=initial['notice']
-            result.setdefault('ai_runs',[]).append({k:v for k,v in initial['ai_location'].items()
+            if initial['ai_location'].get('provider'):
+                result.setdefault('ai_runs',[]).append({k:v for k,v in initial['ai_location'].items()
                                                    if k in ('provider','model','status','usage','api_calls','stage')})
         return result
     try:
-        key=jobs.submit(recognize_page,timing_group=template_id+(':vision' if vision_first else ':local'))
+        key=jobs.submit(recognize_page,owner=getattr(request.state,'member_id',None),timing_group=template_id+(':vision' if vision_first else ':local'))
     except ValueError as exc:
         raise HTTPException(429,str(exc)) from exc
     return {'job_id':key,'initial':initial}
 
 
 @app.get('/api/ocr-jobs/{job_id}')
-def ocr_status(job_id:str,response:Response):
+def ocr_status(job_id:str,response:Response,request:Request):
     response.headers['Cache-Control']='no-store'
-    record=jobs.get(job_id)
+    record=jobs.get(job_id,owner=getattr(request.state,'member_id',None))
     if record is None:raise HTTPException(404,'辨識工作已過期，請重新辨識')
     return record

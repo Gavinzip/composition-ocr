@@ -7,3 +7,8 @@ __pycache__/
 *.zip
 artifacts/
 data/
+
+# Private manuscript installed only on the personal workstation.
+app/examples/market-review.json
+.vercel
+.env*

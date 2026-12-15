@@ -43,8 +43,13 @@ def save(group,seconds,result,stages):
         db.execute('DELETE FROM timings WHERE created<?',(time.time()-90*86400,))
 
 
-def estimate(group):
+def estimate_cells(group):
     with connect() as db:
-        values=[r[0] for r in db.execute('SELECT seconds FROM timings WHERE group_name=? AND created>? ORDER BY id DESC LIMIT 30',
-                                       (group,time.time()-90*86400))]
-    return (statistics.median(values) if len(values)>=3 else None,len(values))
+        rows=db.execute("SELECT stages FROM timings WHERE group_name=? AND source='paddleocr' AND created>? ORDER BY id DESC LIMIT 30",
+                        (group,time.time()-90*86400))
+        values=[json.loads(row[0])['cells'] for row in rows]
+    if len(values)<3:
+        return None,len(values)
+    median=statistics.median(values)
+    stable=sum(median*0.75 <= value <= median*1.25 for value in values)
+    return (median if stable*4 >= len(values)*3 else None,len(values))

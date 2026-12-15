@@ -1,0 +1,133 @@
+.scan-preview {
+  --entry-order: 3;
+  --scan-gutter: clamp(12px, 6cqw, 52px);
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.scan-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  overflow: clip;
+  padding: max(13px, 4.8cqw) var(--scan-gutter);
+  background: radial-gradient(ellipse at 61% 65%, #356abc30, transparent 69%);
+}
+.scan-stage::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -30% -25%;
+  background:
+    linear-gradient(#7aa9ff21 1px, transparent 1px),
+    linear-gradient(90deg, #7aa9ff21 1px, transparent 1px);
+  background-size: 27px 27px;
+  mask-image: radial-gradient(ellipse 71% 57% at center, black 26%, transparent 70%);
+  transform: perspective(510px) rotateX(32deg) rotateZ(-10deg) scale(1.1);
+}
+.scan-sheet {
+  position: relative;
+  width: 100%;
+  isolation: isolate;
+  padding: 0 3.6% 3.6%;
+  border-radius: 3px;
+  background: #fffdf6;
+  transform: perspective(1100px) rotateX(5deg) rotateY(-6deg) rotateZ(-3deg);
+  box-shadow: 0 14px 43px #01030bb0, 0 1px 24px #547fff40, 0 0 0 1px #7ea3ec69;
+  transition: transform 550ms var(--ease-out);
+}
+.paper-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: max(30px, 6cqw);
+  color: #486076;
+  font: 600 clamp(11px, 1.9cqw, 15px)/1 "Songti TC", serif;
+  letter-spacing: .18em;
+}
+.scan-window {
+  --view-cols: 14;
+  position: relative;
+  aspect-ratio: var(--view-cols) / 9;
+  overflow: hidden;
+  box-shadow: 0 0 0 1px #86a4b6;
+}
+.scan-sheet img {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: calc(2400% / var(--view-cols));
+  max-width: none;
+}
+.scan-cell-frame {
+  position: absolute;
+  right: calc(100% * var(--from-right) / var(--view-cols));
+  top: calc(100% * var(--from-top) / 9);
+  width: calc(100% / var(--view-cols));
+  height: calc(100% / 9);
+  border: 2px solid #2664c5;
+  background: #5795ff26;
+  box-shadow: 0 0 8px #265cab42;
+  animation: cell-acquire 700ms 1.4s var(--ease-out) both;
+}
+@keyframes cell-acquire {
+  from { opacity: .12; transform: scale(1.22); }
+  to { opacity: 1; transform: scale(1); }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .scan-preview:has(.scan-example-button:not(:disabled):is(:hover, :focus-visible)) .scan-sheet {
+    transform: perspective(980px) rotateX(5deg) rotateY(-5deg) rotateZ(-2deg) translateY(-3px);
+  }
+}
+.scan-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding-inline: var(--scan-gutter);
+}
+.scan-detail { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.scan-detail strong, .scan-detail small { display: block; }
+.scan-detail strong { color: #dbe7fb; font-size: 12px; font-weight: 650; }
+.scan-detail small { font-size: 11px; }
+.scan-detail-crop {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #88b6fe;
+  border-radius: 4px;
+}
+.scan-caption .scan-example-button {
+  flex: none;
+  min-height: 44px;
+  padding-inline: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-dark);
+  font-size: 13px;
+  text-underline-offset: .24em;
+  white-space: nowrap;
+}
+.scan-caption .scan-example-button:not(:disabled):is(:hover, :focus-visible) {
+  background: transparent;
+  text-decoration: underline 2px;
+}
+.scan-example-button span { margin-inline-start: 3px; }
+
+@media (max-width: 790px) {
+  .scan-preview { width: min(100%, 660px); }
+}
+@container (max-width: 510px) {
+  .scan-window { --view-cols: 11; }
+  .scan-sheet { transform: rotate(-2deg); }
+}
+@container (max-width: 380px) {
+  .scan-window { --view-cols: 9; }
+  .scan-detail-crop { width: 32px; height: 32px; }
+  .scan-caption { padding-inline: 3px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scan-cell-frame { animation: none; }
+}
