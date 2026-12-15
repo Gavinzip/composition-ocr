@@ -28,3 +28,21 @@ form.onsubmit=async event=>{
   }catch{error.textContent='連線失敗，請稍後再試。'}
   finally{submit.disabled=false; if(toggle) toggle.disabled=false}
 };
+const planButton=document.getElementById('chatgpt-login');
+if(new URLSearchParams(location.search).get('plan')==='failed'){
+  error.textContent='未完成 ChatGPT 授權，請確認訂閱權限再試。';
+  history.replaceState(null,'','/account');
+}
+if(planButton) planButton.onclick=async()=>{
+  planButton.disabled=true;
+  try{
+    const res=await fetch('/auth/openai',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    if(!res.ok) throw Error();
+    const next=new URL((await res.json()).url);
+    if(next.origin!=='https://auth.openai.com')throw Error();
+    location.assign(next.href);
+  }catch{
+    error.textContent='無法啟動授權，請稍後再試。';
+    planButton.disabled=false;
+  }
+};

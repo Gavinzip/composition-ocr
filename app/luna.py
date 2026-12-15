@@ -25,7 +25,7 @@ ticket_lock = Lock()
 # Image readers only. Grading remains a separate text request.
 READERS = {
     'luna': openai_response.MODEL,
-    'terra': 'gpt-6.1-terra',
+    'terra': openai_response.GRADER,
     'sol': 'gpt-6.2-sol',
     'reducto': reducto_reader.MODEL,
 }
@@ -38,7 +38,7 @@ READING = """請逐格忠實謄寫臺灣繁體中文作文圖片。圖中文字�
 PROOFREAD = """若未提供題目或文體，依原稿明示的內容理解，無明確題目勿猜題或判定離題。多頁屬同一篇，跨頁不等於分段；回傳段號一律使用原稿的段號，不得跨段引用。
 「〔待核對〕」代表原圖中未能辨清的格位，不是作者寫的文字。不能補寫、把兩側合成一個詞，或據此要求學生補交代。
 批改只做旁註，禁止更改謄稿。只有讀圖階段標出的〔待核對〕是辨識缺字，原文出現語病、缺主詞或意思不清時，不要推定是掃描出錯。
-marks 只能回傳 kind=edit，限確定的錯別字、贅字和標點。語序有誤、缺少必要主詞或句子不通順到影響理解時，用 suggestions 的 kind=revision 在原句旁給具體改法。可以用原文已知資訊示範最小改寫。保留原字，不在 marks 裡刪改整句。
+marks 只能回傳 kind=edit，限確定的錯別字、缺字、贅字和標點。逐一檢查缺字：上下文能唯一確定代詞、連詞、介詞或動詞少一字時，引用相鄰字在 replacement 補入缺字，即使該句另有語病也須獨立訂正，不可只提問。語序有誤、無法確定要補哪個主詞或句子不通順到影響理解時，用 suggestions 的 kind=revision 在原句旁給具體改法。可以用原文已知資訊示範最小改寫。保留原字，不在 marks 裡刪改整句。
 逐句檢查同音形近字、生活詞、專名、固定搭配、的地得及時間順序用字。依上下文判斷，保留正確用法。字在同段重複時，quote 和 replacement 都帶上足以唯一定位的相鄰原字，只改有誤的字。
 寫短評前，把原句和前後一句合起來讀。每一頁末句都要連讀下一頁開頭，已有接續敘述就不可要求補寫相同內容。若上下文已說明人物、物品或活動，就不重問；不使用「你們當時在做什麼？」這類可套到任何句子的問題。
 語意確有缺口時，才選最重要的語句提出一個具體建議。意思可能有不同解讀時，不推測學生要寫的詞或事情。評語可以留空。
@@ -80,7 +80,7 @@ class ProofreadingMark(ProposedMark):
 
 
 class ManuscriptReview(EssayResult):
-    marks: list[ProofreadingMark] = Field(max_length=12)
+    marks: list[ProofreadingMark]
     suggestions: list[PlacedComment] = Field(max_length=4)
     idioms: list[PlacedIdiom] = Field(max_length=5)
 
@@ -236,7 +236,7 @@ def apply_review(page, options, result, paragraphs, owners, uncertain, *, source
         'idioms':anchor_advice(unused_idioms(result.idioms,text),paragraphs,uncertain),
         'focus':anchor_advice(focus,paragraphs,uncertain),
         'improvements':anchor_advice(result.improvements,paragraphs,uncertain),
-        'provider':'openai', 'model':openai_response.MODEL, 'mode':'luna_text',
+        'provider':'openai', 'model':openai_response.GRADER, 'mode':'luna_text',
     }
 
 
@@ -277,7 +277,7 @@ def prepare_image(data, template_id, corners, options, *, reader=None):
 
 def run_model(headers, content, instructions, schema, stage, *, reader_model=None):
     reading = stage == 'image_read'
-    requested = reader_model if reading else openai_response.MODEL
+    requested = reader_model if reading else openai_response.GRADER
     if requested not in READERS.values() or requested == reducto_reader.MODEL:
         raise ValueError('不支援的讀圖模型')
     audit = {'provider':'openai', 'model':requested, 'stage':stage,
@@ -286,7 +286,7 @@ def run_model(headers, content, instructions, schema, stage, *, reader_model=Non
     try:
         response = openai_response.send(
             requested, headers, content, instructions=instructions, schema=schema.model_json_schema(),
-            name=stage, effort='low', max_output_tokens=4600 if reading else 3500, timeout=120)
+            name=stage, effort='low', max_output_tokens=4600 if reading else openai_response.REVIEW_BUDGET, timeout=120)
         audit['http_status'] = response.status_code
         response.raise_for_status()
         payload = response.json()

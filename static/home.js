@@ -201,7 +201,7 @@
             <button type="button" id="price-trigger" aria-label="比較每千篇費用" aria-expanded="false" aria-controls="price-comparison">!</button>
             <div id="price-comparison" hidden>
               <table aria-label="每千篇讀圖與批改估價"><thead><tr><th>讀圖模型</th><th>每千篇（美元）</th></tr></thead><tbody></tbody></table>
-              <div>每篇以一頁估算，含 Luna 批改。</div>
+              <div>每篇以一頁估算，含 Terra 批改。</div>
               <div id="price-current"></div>
             </div>
           </div></div>`);
@@ -245,6 +245,7 @@
     summary.id='upload-reader';
     summary.innerHTML='<button type="button" id="change-reader" class="ocr-model-trigger tray-trigger" aria-expanded="false" aria-controls="upload-reader-options"><span>辨識模型</span><strong></strong></button>';
     summary.append(help);
+    if(document.body.dataset.source==='subscription')help.hidden=true;
     const toggle=summary.firstElementChild;
     const panelBox=document.createElement('div');
     panelBox.className='reader-list control-tray';
@@ -311,7 +312,7 @@
       for (const row of get('price-comparison').querySelectorAll('tbody tr')) {
         row.classList.toggle('chosen',row.dataset.reader === reader);
       }
-      get('send-note').textContent = count+' · '+(reader==='reducto'?'Reducto 讀圖，':'')+'OpenAI Luna 批改，按量計費';
+      get('send-note').textContent = count+' · '+(reader==='reducto'?'Reducto 讀圖，':'')+'Terra Low 批改';
       get('local-only').hidden = cloud || submit.disabled;
       get('local-only').disabled = cloud || submit.disabled;
     }

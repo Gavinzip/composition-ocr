@@ -4,6 +4,8 @@ import httpx
 
 
 MODEL = 'gpt-6-luna'
+GRADER = 'gpt-6.1-terra'
+REVIEW_BUDGET = 12000
 URL = 'https://api.openai.com/v1/responses'
 
 
@@ -17,6 +19,9 @@ def send(model, headers, content, *, instructions=None, schema=None, name=None, 
         data['instructions'] = instructions
     if schema:
         data['text'] = {'format': {'type': 'json_schema', 'name': name, 'strict': True, 'schema': schema}}
+    from app.services import plan_transport
+    if isinstance(headers,plan_transport.PlanHeaders):
+        return plan_transport.send(URL, data, headers, timeout)
     return httpx.post(URL, json=data, headers=headers, timeout=httpx.Timeout(timeout, connect=5),
                       follow_redirects=False, trust_env=False)
 

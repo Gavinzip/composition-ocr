@@ -57,7 +57,9 @@ def store():
             key_path.chmod(0o600)
         db.execute("INSERT OR IGNORE INTO settings VALUES ('openrouter','qwen/qwen-plus',NULL)")
         db.execute("INSERT OR IGNORE INTO settings VALUES ('deepseek','deepseek-chat',NULL)")
-        db.execute("INSERT OR IGNORE INTO settings VALUES ('openai',?,NULL)", (openai_response.MODEL,))
+        db.execute("INSERT OR IGNORE INTO settings VALUES ('openai',?,NULL)", (openai_response.GRADER,))
+        db.execute("UPDATE settings SET model=? WHERE provider='openai' AND model=?",
+                   (openai_response.GRADER,openai_response.MODEL))
         db.commit()
     return db, Fernet(key_path.read_bytes())
 
@@ -389,8 +391,8 @@ def update_settings(body: Settings, request: Request):
         for name, provider in [('openrouter',body.openrouter),('deepseek',body.deepseek),('openai',body.openai)]:
             if provider is None:
                 continue
-            if name == 'openai' and provider.model != openai_response.MODEL:
-                raise HTTPException(400, '作文批改模型為 GPT-6 Luna')
+            if name == 'openai' and provider.model != openai_response.GRADER:
+                raise HTTPException(400, '作文批改模型為 Terra Low')
             if not provider.model.strip() or any(ch.isspace() for ch in provider.model):
                 raise HTTPException(400, '模型名稱不可包含空白')
             if provider.remove_key and provider.api_key:

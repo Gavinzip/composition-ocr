@@ -68,6 +68,11 @@ def account(request: Request):
     if getattr(request.app.state,'demo_only',False):
         from fastapi.responses import HTMLResponse
         html=(Path(__file__).resolve().parents[1]/'static/account.html').read_text()
+        from app.plan_auth import enabled as plans_enabled
+        action = ('<button type="button" id="chatgpt-login">使用 ChatGPT 繼續</button>'
+                  '<small>授權後使用個人訂閱，額度不足會停止。</small>' if plans_enabled() else
+                  '<small>個人 ChatGPT 訂閱尚未開放。示範帳號使用平台額度。</small>')
+        html=html.replace('</main>', '<section class="plan">'+action+'</section></main>')
         return HTMLResponse(html.replace('minlength="10"', 'minlength="4"').replace('至少 10 個字元','請輸入密碼').replace('<button type="button">建立新帳號</button>', ''))
     return FileResponse(Path(__file__).resolve().parents[1]/'static/account.html')
 
@@ -85,6 +90,13 @@ def check_write(request):
 @router.post('/api/account/logout')
 def logout(request: Request, response: Response):
     check_write(request)
+    if getattr(request.app.state,'demo_only',False):
+        member = identify(request)
+        if member and member[1].startswith('plan_'):
+            from app.plan_routes import disconnect
+            revoked = disconnect(member[0])
+            response.delete_cookie(COOKIE)
+            return {'ok':True,'revoked':revoked}
     with closing(connect()) as db, db:
         query(db, 'DELETE FROM member_sessions WHERE digest=?',(fingerprint(request.cookies.get(COOKIE,'')),))
     response.delete_cookie(COOKIE)

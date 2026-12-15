@@ -145,7 +145,7 @@
     const previousView = doc.view;
     if (textReview) doc.view = 'manuscript';
     doc.revisionRunning = true;
-    doc.revisionStatus = textReview ? 'Luna 正在逐句批改' : '正在批改這篇作文，原稿保留中。';
+    doc.revisionStatus = textReview ? 'Terra 正在逐句批改' : '正在批改這篇作文，原稿保留中。';
     doc.progressRecord = {status: 'running', stage: 'revision'};
     showRecognitionProgress(doc.progressRecord, doc);
     if (doc === current()) textReview ? render() : renderReview(doc);

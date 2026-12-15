@@ -26,11 +26,13 @@ async def gate(request, call_next):
     if demo and not os.getenv('ESSAY_DATABASE_URL'):
         return JSONResponse({'detail':'會員服務尚未設定。'},503)
     public = path in ('/admin', '/admin/reset', '/health', '/static/style.css', '/static/admin.css', '/static/admin.js', '/static/password-reset.js') or path.startswith('/api/admin/')
+    if demo and path in ('/auth/openai','/auth/openai/callback'):
+        public = True
     members=accounts.enabled() and not hasattr(request.state,'local_settings')
     assets=path.startswith('/static/') and path.endswith(('.js','.css'))
     if members and not public and not assets and path not in ('/account','/static/account.js','/static/account.css') and not path.startswith(('/api/account/', '/api/local/')):
         member=await run_in_threadpool(accounts.identify,request)
-        if not member or (demo and member[1]!='demo'):
+        if not member or (demo and member[1]!='demo' and not member[1].startswith('plan_')):
             if path.startswith('/api/'):
                 return JSONResponse({'detail':'請先登入。'},401,headers={'Cache-Control':'no-store'})
             return RedirectResponse('/account',303,headers={'Cache-Control':'no-store'})
