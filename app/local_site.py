@@ -44,7 +44,7 @@ def create_site(port, settings, *, preview=False, reducto_config=None):
     else:
         page = page.replace('</head>', '<link rel="stylesheet" href="/static/luna.css?v=4">'
                             '<script defer src="/static/luna-progress.js?v=2"></script>'
-                            '<script defer src="/static/luna.js?v=5"></script></head>')
+                            '<script defer src="/static/luna.js?v=6"></script></head>')
         page = page.replace('>開始辨識</button>', '>開始批改</button>'
                             '<button id="local-only" type="submit" form="essay-upload" hidden>僅本機辨識</button>')
         page = page.replace('>重新辨識</button>', '>用本機重新辨識</button>')
