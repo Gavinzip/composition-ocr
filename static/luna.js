@@ -281,12 +281,13 @@
           stopWatch?.();
           stopScan?.();
           const failed=replies.find(r=>r.status==='rejected');
-          if(failed) throw failed.reason;
-          replies.forEach(({value},i)=>{
+          replies.forEach(({status,value},i)=>{
+            if(status==="rejected") return;
             pair[i].doc=value;
             docs.push(value);
             g.docs.push(value);
           });
+          if(failed) throw failed.reason;
         }
         if (single) closeScan();
         const [doc]=g.docs;

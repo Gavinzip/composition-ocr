@@ -382,11 +382,12 @@ def issue_ticket(request, digest):
     with ticket_lock:
         scope = request.state.luna
         now = monotonic()
-        for old in [key for key, (expiry, _) in scope.items() if expiry <= now]:
-            del scope[old]
+        for expired in [key for key, value in scope.items() if value[0] <= now]:
+            del scope[expired]
         if len(scope) >= 128:
-            raise HTTPException(429,'尚未送出的稿件過多，請稍後再試。')
-        scope[token] = (monotonic()+300, digest)
+            scope.pop(next(iter(scope)))
+        purpose = 'grade-text-paid' if request.url.path.endswith('prepare-text') else 'read-image-paid'
+        scope[token] = (now+300, purpose, digest)
     return token
 
 
@@ -397,9 +398,9 @@ def claim_ticket(request, intent):
         return request.state.cloud_usage.claim(request.headers.get('x-luna-ticket',''), intent)
     with ticket_lock:
         ticket = request.state.luna.pop(request.headers.get('x-luna-ticket',''), None)
-    if not ticket or ticket[0] < monotonic():
+    if not ticket or ticket[0] <= monotonic() or ticket[1] != intent:
         raise HTTPException(409,'同意已過期或已使用，未重送。')
-    return ticket[1]
+    return ticket[2]
 
 
 def approved_headers(request, expected, digest):
