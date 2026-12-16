@@ -108,7 +108,7 @@
   }
 
   // OCR has already completed. The caller supplies exactly the levels confirmed
-  // for this run. Serialize them because the local server issues one ticket at a time.
+  // for this run. Keep grading sequential so separate versions do not overlap.
   async function reviewBook(pages,options,revision,levels,visible,onWait,check=()=>true){
     const [doc,...others]=pages;
     const rest=others.map(d=>d.result);
@@ -189,8 +189,7 @@
   async function readPage(page, options, revision, single, renew, progress, reader) {
     await pace(progress);
     const scope=page.scope;
-    // The local server keeps one single-use ticket per session. Issue it for
-    // the next page only and verify that the previously shown image is identical.
+    // Get a fresh page-specific ticket and verify that the preview has not changed.
     if(renew || scope.level!==options.level || scope.reader!==reader || performance.now()-scope.created>230000){
       const next=await prepare(page.file,options,AbortSignal.timeout(45000),reader);
       if(next.model_image!==scope.model_image || JSON.stringify(next.ink_rows)!==JSON.stringify(scope.ink_rows)){
@@ -231,17 +230,30 @@
       const started=performance.now();
       const active=g.pages.filter(p=>p.scope);
       try{
-        for(const [index,page] of active.entries()){
+        // Keep at most two paid reads in flight. Save by source order, not
+        // completion order; never grade a partial essay or retry a paid read.
+        for(let offset=0;offset<active.length;offset+=2){
+          const pair=active.slice(offset,offset+2);
+          const lead=pair[0];
           const reading = (seconds, elapsed) => {
+            const range=pair.length===1 ? String(offset+1) : (offset+1)+'–'+(offset+pair.length);
             Submission.state(g, seconds ? 'queued' : 'reading',
-              seconds ? '等候辨識 · '+seconds+' 秒' : readerName(reader)+' 辨識中　'+(index+1)+' / '+active.length+(elapsed ? ' · '+elapsed+' 秒' : ''));
-            if (!seconds) Submission.activePage(g,page);
+              seconds ? '等候辨識 · '+seconds+' 秒' : readerName(reader)+' 辨識中　'+range+' / '+active.length+(elapsed ? ' · '+elapsed+' 秒' : ''));
+            if (!seconds) Submission.activePage(g,lead);
             if (!elapsed) refresh();
           };
-          page.doc=await readPage(page,options,settings.revision,single,renew,reading,reader);
-          docs.push(page.doc);
-          g.docs.push(page.doc);
-          page.button.querySelector('small').textContent+=' · 已辨識';
+          const outcomes=await Promise.allSettled(pair.map((page,index)=>
+            readPage(page,options,settings.revision,single && index===0,renew,index===0?reading:()=>{},reader)));
+          for(const [index,outcome] of outcomes.entries()){
+            if(outcome.status!=='fulfilled') continue;
+            const page=pair[index];
+            page.doc=outcome.value;
+            docs.push(page.doc);
+            g.docs.push(page.doc);
+            page.button.querySelector('small').textContent+=' · 已辨識';
+          }
+          const failure=outcomes.find(outcome=>outcome.status==='rejected');
+          if(failure) throw failure.reason;
         }
         if (single) closeScan();
         const [doc]=g.docs;

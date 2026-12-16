@@ -13,7 +13,7 @@ def workbench(page):
 <link rel="stylesheet" href="/static/luna.css">
 <script defer src="/static/cloud.js"></script>
 <script defer src="/static/luna-progress.js"></script>
-<script defer src="/static/luna.js"></script></head>''')
+<script defer src="/static/luna.js?v=6"></script></head>''')
             .replace('</body>', '<dialog id="luna-confirm"' + scan.replace('本機校正','雲端校正') + '</body>')
             .replace('選一篇或多篇作文，確認稿紙後再開始批改。','選檔後上傳至平台定位格線，按「開始批改」才使用平台額度。')
             .replace('15 MB','4 MB').replace('50 MB','4 MB')

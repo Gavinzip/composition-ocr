@@ -102,6 +102,19 @@ def test_repeat_tab_scope_and_one_time_consent(tmp_path, monkeypatch):
     data['options'] = options().model_dump_json()
     assert request('read',first|consent).status_code == 409
     assert request('prepare',first).json()['model']=='gpt-6-luna'
+    # Two local read tickets can coexist. Claiming either remains single-use
+    # and each ticket keeps the page/options digest that was previewed.
+    first_ticket = request('prepare', first).json()['ticket']
+    data['options'] = json.dumps({**options().model_dump(), 'title':'第二頁'})
+    second_ticket = request('prepare', first).json()['ticket']
+    matching = first | {'X-Luna-Consent':'read-image-paid'}
+    first_read = request('read', matching | {'X-Luna-Ticket':first_ticket})
+    assert first_read.status_code == 409 and '稿件或要求已變更' in first_read.json()['detail']
+    data['options'] = options().model_dump_json()
+    second_read = request('read', matching | {'X-Luna-Ticket':second_ticket})
+    assert second_read.status_code == 409 and '稿件或要求已變更' in second_read.json()['detail']
+    replay = request('read', matching | {'X-Luna-Ticket':second_ticket})
+    assert replay.status_code == 409 and '已過期或已使用' in replay.json()['detail']
     for reader,model in [('terra','gpt-6.1-terra'), ('sol','gpt-6.2-sol'), ('reducto','r-1-mini-latest')]:
         data['reader']=reader
         prepared=request('prepare',first).json()
