@@ -100,6 +100,7 @@
     const onCatalog=!get('examples').hidden;
     const back=get('all-examples');
     const link=get('browse-examples');
+    document.querySelector('.site-bar .brand').hidden=onExample;
     back.hidden=!onExample;
     back.disabled=working || processing;
     link.hidden=onExample;
@@ -123,7 +124,7 @@
     all.hidden = true;
     all.innerHTML = '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 10H3m6-6-6 6 6 6"/></svg>返回範例';
     all.setAttribute('aria-label','返回範例清單');
-    document.querySelector('.brand').after(all);
+    document.querySelector('.site-bar .brand').after(all);
     get('open-reviewed').textContent = '看全部範例';
     get('open-reviewed').onclick = () => { location.hash = 'examples'; };
     get('examples').addEventListener('click',event=>{
@@ -207,6 +208,7 @@
   }
   function showReaderPrices() {
     const choices = get('reader-choice');
+    for (const name of choices.querySelectorAll('label small')) Luna.markRecommended(name,name.textContent);
     choices.insertAdjacentHTML('afterbegin', `<div class="reader-heading">讀圖方式<div id="price-help">
             <button type="button" id="price-trigger" aria-label="比較每千篇費用" aria-expanded="false" aria-controls="price-comparison">!</button>
             <div id="price-comparison" hidden>
@@ -314,7 +316,9 @@
       const reader = Luna.selectedReader();
       const label = {luna:'省錢 Luna',terra:'均衡 Terra',sol:'精準 Sol',reducto:'Reducto Mini'}[reader];
       const picker=get('change-reader');
-      picker.querySelector('strong').textContent=label;
+      const selectedLabel=picker.querySelector('strong');
+      selectedLabel.textContent=label;
+      Luna.markRecommended(selectedLabel,Luna.readerName(reader));
       picker.disabled=preparing || working || processing;
       const cost = Submission.estimate(reader,pages,ready.length);
       const count = ready.length+' 篇共 '+pages+' 頁'+(skipped ? '（略過 '+skipped+' 份）' : '');

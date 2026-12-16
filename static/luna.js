@@ -144,6 +144,16 @@
 
   const selectedReader = () => el('reader-choice').querySelector('input:checked').value;
   const readerName = reader => ({luna:'Luna',terra:'Terra',sol:'Sol',reducto:'Reducto'})[reader];
+  // Keep the recommendation tied to the product default, not the current selection.
+  function markRecommended(node, name) {
+    const recommended = el('reader-choice').querySelector('input[checked]');
+    if (!recommended || recommended.disabled || name !== readerName(recommended.value)) return;
+    const badge = document.createElement('em');
+    badge.className = 'reader-recommendation';
+    badge.textContent = '推薦';
+    node.append(badge);
+    if (node.hasAttribute('aria-label')) node.setAttribute('aria-label',node.getAttribute('aria-label')+'，推薦');
+  }
   function formFor(file, options, reader) {
     const form = new FormData();
     form.append('file',file,'manuscript');
@@ -339,5 +349,5 @@
   }
 
   const textOnly = result => ['luna_image','reducto_image','typeset_example'].includes(result?.recognition_source);
-  window.Luna = {selectedReader,readerName,prepare,scan,gradeVisible,reviewBook,textOnly};
+  window.Luna = {selectedReader,readerName,markRecommended,prepare,scan,gradeVisible,reviewBook,textOnly};
 })();
