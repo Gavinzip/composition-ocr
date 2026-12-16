@@ -349,3 +349,25 @@ def test_food_spelling_marks_single_cell_without_touching_area_or_unreadable_wor
     assert mark['quote'] == '面' and mark['replacement'] == '麵'
     assert mark['cell_ids'] == [owners[0][position]]
     assert mark['start'] == position and mark['end'] == position + 1
+
+
+def test_grammar_requires_context_and_a_single_readable_cell():
+    def marks(text, gaps=()):
+        return list(luna.grammar_marks([text], [list(range(len(text)))], gaps))
+    text = '誰疊的最高。滿滿的的中藥材。'
+    assert [(m['kind'],m['replacement']) for m in marks(text)] == [('replace','得'),('delete','')]
+    assert not marks('的的確確是有目的的。跑的最高紀錄。')
+    assert not marks('疊的最高。',[luna.UncertainRange(paragraph=1,start=1,end=2)])
+    assert not list(luna.grammar_marks(['疊的最高。'],[[0,0,1,2,3]],[]))
+
+
+def test_parallel_tickets_are_independent_single_use():
+    from types import SimpleNamespace
+    req = SimpleNamespace(state=SimpleNamespace(luna={}), headers={'x-luna-consent':'grade-text-paid'})
+    tickets = [luna.issue_ticket(req, digest) for digest in (b'first', b'second')]
+    for token, expected in zip(reversed(tickets), (b'second',b'first')):
+        req.headers['x-luna-ticket'] = token
+        assert luna.claim_ticket(req,'grade-text-paid') == expected
+        with pytest.raises(luna.HTTPException) as expired:
+            luna.claim_ticket(req,'grade-text-paid')
+        assert expired.value.status_code == 409
