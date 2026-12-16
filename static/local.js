@@ -152,26 +152,10 @@
     }
   };
 
-  const defaultScope = get('local-scope').textContent;
   async function review(doc) {
     const data = await settings();
     if (!data.configured) {
       doc.revisionStatus = 'OpenAI 尚未設定，批改尚未就緒。原稿已保留，可從「本機設定」完成設定。';
-      return null;
-    }
-    const consent = get('local-consent');
-    get('local-scope').textContent = window.Luna?.textOnly(doc.result)
-      ? '只把目前謄文、題目與批改條件交給 OpenAI Luna，不重傳影像。訂正與寫作建議共兩次文字請求，按用量計費。'
-      : defaultScope;
-    const options = doc.essayOptions;
-    const level = Grades.labels[options.level];
-    get('local-purpose').textContent = Array.from(new Set([options.title || metadata(doc).title || '未提供題目',
-      doc.name, level, data.source === '1password' ? '使用 1Password 設定' : '使用本機設定'])).join(' · ');
-    consent.returnValue = '';
-    const choice = new Promise(resolve => consent.addEventListener('close', () => resolve(consent.returnValue), {once: true}));
-    consent.showModal();
-    if (await choice !== 'send') {
-      doc.revisionStatus = '已保留原稿，未送出批改。';
       return null;
     }
     return data.revision;

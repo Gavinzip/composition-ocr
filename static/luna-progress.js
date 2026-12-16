@@ -100,7 +100,7 @@
   }
 
   function grade(grid, page) {
-    const cells = new Map(Array.from(grid.children,c=>[c.dataset.cellId,c]));
+    const cells = new Map(Array.from(grid.querySelectorAll('.cell'),c=>[c.dataset.cellId,c]));
     const path = penPath(page.cells);
     const step = Math.min(22,420/Math.max(path.length,1));
     path.forEach(({id},index)=>cells.get(id)?.style.setProperty('--glyph-delay',index*step+'ms'));

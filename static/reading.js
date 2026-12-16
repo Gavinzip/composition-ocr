@@ -261,7 +261,11 @@
     suspects.title='跳到下一個待辨識的字格';
     const doc=list[0].doc;
     refreshModels(doc);
-    gradePicker.update(doc.result.essay_markup?.level || doc.essayOptions?.level || Grades.preferred());
+    gradePicker.update(Grades.target(doc));
+    const legacy=Grades.legacy(doc.result.essay_markup?.level);
+    const grade=get('result-grade');
+    grade.title=legacy?'舊批註未指定年級。選擇學段後可重新批改。':'選擇批改學段';
+    if(legacy) grade.setAttribute('aria-label','重新批改學段 '+grade.textContent+'，舊批註未指定年級');
     gradePicker.node.hidden=!doc.result.ocr_completed;
     const heading=metadata(doc).title || doc.result.essay_markup?.title || EssaySource.heading(doc.result);
     get('result-name').textContent=heading || '未命名作文';
@@ -418,7 +422,7 @@
     // Otherwise snapping one edge leaves a partial character at the other edge.
     if(zoom) widths.forEach((w,i)=>{ widths[i]=Math.ceil(w); });
     const lanes = new Set(notes.map(n=>n.part.col));
-    for (const button of grid.children) button.classList.toggle('has-margin',lanes.has(+button.style.gridColumn-1));
+    for (const button of grid.querySelectorAll('.cell')) button.classList.toggle('has-margin',lanes.has(+button.style.gridColumn-1));
     const fit = Math.min((available-edge*2-2)/units,usableHeight/rows);
     const minSize = Math.max(innerWidth<760 ? 36 : 44,fit*1.52);
     const tracks = Math.max(1,Math.floor((available-2)/minSize));
@@ -440,6 +444,29 @@
       side.style.setProperty('--anchor',(row-start)*size+'px');
     }
     if (!zoom) scroll.scrollTo(0,0);
+    scroll.onscroll = zoom ? () => syncColumnFocus(grid,scroll) : null;
+    syncColumnFocus(grid,scroll);
+  }
+
+  // Keep Tab on a readable column when a phone user pans away from the
+  // selected character. Arrow navigation still reaches the complete sheet.
+  function syncColumnFocus(grid,frame) {
+    const left=frame.getBoundingClientRect().left+frame.clientLeft;
+    const right=left+frame.clientWidth;
+    let first;
+    const stop=grid.querySelector('.cell[tabindex="0"]');
+    for(const column of grid.children){
+      const cell=column.firstElementChild;
+      if(!cell) continue;
+      const rect=cell.getBoundingClientRect();
+      const outside=rect.right<=left+0.5 || rect.left>=right-0.5;
+      if(column.inert!==outside) column.inert=outside;
+      if(!outside) first ??= cell;
+    }
+    if(first && stop?.parentElement.inert){
+      stop.tabIndex=-1;
+      first.tabIndex=0;
+    }
   }
 
   function reveal(button) {
@@ -454,7 +481,10 @@
     if (!button) return;
     selectCell(id);
     reveal(button);
-    if (focus) button.focus({preventScroll:true});
+    if (focus) {
+      button.parentElement.inert=false;
+      button.focus({preventScroll:true});
+    }
   }
 
   function restoreColumns(offset) {

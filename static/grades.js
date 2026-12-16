@@ -10,6 +10,10 @@ window.Grades=(()=>{
     } catch {}
     return 'primary56';
   }
+  function target(doc){
+    const current=doc.result.essay_markup?.level;
+    return [current,doc.essayOptions?.level].find(level=>choices.includes(level)) || preferred();
+  }
   function remember(value){
     if(!choices.includes(value)) return;
     try {localStorage.setItem(key,value)} catch {}
@@ -22,6 +26,10 @@ window.Grades=(()=>{
     const [trigger,list]=node.children;
     trigger.id=id+'-grade';
     list.id=trigger.id+'-options';
+    // A non-modal chooser owns focus until a grade is chosen or dismissed.
+    trigger.setAttribute('aria-haspopup','dialog');
+    list.setAttribute('role','dialog');
+    list.setAttribute('aria-label','批改學段');
     trigger.setAttribute('aria-controls',list.id);
     const buttons=choices.map(value=>{
       const btn=document.createElement('button');
@@ -102,7 +110,7 @@ window.Grades=(()=>{
     }
     return variants.get(options.level);
   }
-  return {mountUpload,picker,preferred,remember,labels,legacy,sequence,versions,collect,activate};
+  return {mountUpload,picker,preferred,target,remember,labels,legacy,sequence,versions,collect,activate};
 })();
 if(document.body.dataset.member){
   const logout=document.getElementById('logout');
