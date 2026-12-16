@@ -371,7 +371,16 @@ function drawGrid(grid,result,teacherMarks,focusId,onPage) {
     const readingOrder = [...result.cells].sort((a,b)=>b.column-a.column||a.row-b.row);
     const tabbableCell = focusId || readingOrder[0]?.cell_id;
     const keys = document.createDocumentFragment();
+    let column;
     for (const cell of readingOrder) {
+      if (!column || column.dataset.column!==String(cell.column)) {
+        column=document.createElement('div');
+        column.className='paper-column';
+        column.dataset.column=cell.column;
+        column.setAttribute('role','group');
+        column.setAttribute('aria-label','右起第 '+(t.columns-cell.column)+' 欄');
+        keys.append(column);
+      }
       const button = document.createElement('button');
       const verified = (!cell.excluded || cell.role === 'title') && typeof cell.reference_text === 'string';
       const isSelected = !onPage && cell.cell_id === selected;
@@ -416,7 +425,7 @@ function drawGrid(grid,result,teacherMarks,focusId,onPage) {
           return Notebook.clearSelection();
         return onPage ? onPage(cell.cell_id) : Notebook.open(cell.cell_id);
       };
-      keys.append(button);
+      column.append(button);
     }
     grid.append(keys);
 }

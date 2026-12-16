@@ -2,7 +2,7 @@
   const byId = id => document.getElementById(id);
   const dialog = byId('revision-dialog');
   const form = byId('revision-form');
-  let editing;
+  let editing, opener;
   const levels = Grades.labels;
   const levelName = doc => levels[doc?.essayOptions?.level || doc?.result?.essay_markup?.level] || '';
   const kindLabels = {replace: '建議改字', delete: '建議刪除', insert: '建議補字', verify: '請核對原字'};
@@ -122,8 +122,8 @@
       let revision;
       try {
         revision = await window.OCRLocal.review(doc);
-      } catch {
-        doc.revisionStatus = '無法核對本機設定，未送出批改。辨識稿已保留。';
+      } catch (error) {
+        doc.revisionStatus = document.body.dataset.member ? error.message : '無法核對本機設定，未送出批改。辨識稿已保留。';
         doc.revisionError = true;
       }
       if (!revision) {
@@ -131,8 +131,6 @@
         return;
       }
       localHeaders['X-Local-Revision'] = revision;
-    } else if (!window.confirm(`${title || doc.name} · ${doc.name} · ${levels[options.level]}\n原文、題目和批改要求會傳給設定的模型服務。必要時另傳格位裁圖，可能產生費用。確定送出批改？`)) {
-      return;
     }
     if (!matches()) {
       doc.revisionStatus = '稿件或批改要求已變更，未送出批改。';
@@ -243,41 +241,59 @@
     const options = optionsFor(form);
     const brief = byId('revision-brief');
     brief.children[0].textContent = options.title || '未指定題目';
-    brief.children[1].textContent = [levels[options.level] || '請選學段',form.elements.genre.selectedOptions[0]?.text].join(' · ');
-    brief.children[2].textContent = options.instructions || '沒有額外批改要求';
-    brief.hidden = byId('edit-options').open;
+    brief.children[1].textContent = [levels[options.level] || '請選學段',options.genre==='other'?'':form.elements.genre.selectedOptions[0]?.text].filter(Boolean).join(' · ');
+    brief.children[2].textContent = options.instructions;
+    brief.children[2].hidden = !options.instructions;
+    const details=byId('edit-options');
+    brief.hidden = details.open;
+    for(const field of details.querySelectorAll('input,select,textarea')) field.inert=!details.open;
   }
   byId('edit-options').ontoggle = describeOptions;
   byId('continue-review').onclick = () => byId('review-options').click();
   byId('review-options').onclick = () => {
     const doc = current();
     if (busy || !doc?.result?.ocr_completed || byId('workspace').inert) return;
+    opener=byId('review-options');
     editing = doc;
     const options = doc?.essayOptions || doc?.result?.essay_markup || doc?.result?.essay_revision || {};
     form.reset();
     byId('revision-error').textContent = '';
-    form.elements.level.value = options.level || Grades.preferred();
-    for(const input of form.querySelectorAll('[name=level]')) input.parentElement.hidden=Grades.legacy(input.value) && input.value!==options.level;
+    form.elements.level.value = Grades.target(doc);
+    for(const input of form.querySelectorAll('[name=level]')) input.parentElement.hidden=Grades.legacy(input.value);
     form.elements.instructions.value = options.instructions || '';
     form.elements.title.value = options.title || metadata(doc).title || '';
     form.elements.genre.value = options.genre || 'narrative';
     form.querySelector('.missing-title').hidden = !!form.elements.title.value.trim();
     byId('edit-options').open = !form.elements.level.value;
-    byId('revision-boundary').textContent = window.OCRLocal?.preview ?
-      '隔離預覽，不能送批。返回核對後，可在「儲存與匯出」保留這篇與要求。' : '確認費用前不會送出。';
+    const preview=window.OCRLocal?.preview;
+    const source=document.body.dataset.source;
+    const textOnly=window.Luna?.textOnly(doc.result);
+    const scope=textOnly?'沿用辨識文字，不重新掃描。':'送出原文與批改要求，必要時附上字格裁圖。';
+    const usage=source==='platform'?'使用 2 次平台額度。':source==='subscription'?'使用個人訂閱。':
+      textOnly?'送至 OpenAI 批改，共 2 次文字請求，按用量計費。':'模型服務按用量計費。';
+    byId('revision-title').textContent=preview?'批改要求':doc.result.essay_markup?'重新批改':'批改作文';
+    form.querySelector('button[type=submit]').textContent=preview?'返回核對':'確認批改';
+    byId('revision-boundary').textContent=preview?'隔離預覽，不能送批。':
+      (Grades.legacy(doc.result.essay_markup?.level)?'舊批註未指定年級。':'')+scope+usage;
     describeOptions();
     dialog.showModal();
     dialog.scrollTop = 0;
   };
-  form.oninput = () => {
-    if (dialog.open && !busy && current() === editing) editing.essayOptions = optionsFor(form);
-  };
+  form.oninput = describeOptions;
+  const cancel=document.createElement('button');
+  cancel.type='button';
+  cancel.textContent='取消';
+  cancel.onclick=()=>dialog.close();
+  const footer=document.createElement('div');
+  footer.className='revision-footer';
+  footer.append(cancel,form.querySelector('button[type=submit]'));
+  form.append(footer);
   dialog.addEventListener('close', () => {
     if (dialog.open) return;
     if (!busy && editing && current() === editing) {
       renderReview(editing);
       if (dialog.contains(document.activeElement) || document.activeElement === document.body) {
-        const trigger = byId('review-options');
+        const trigger = opener;
         (trigger.getClientRects().length ? trigger : byId('mobile-menu')).focus({preventScroll:true});
       }
     }
@@ -329,9 +345,10 @@
   function chooseLevel(level){
     byId('review-options').click();
     if(!dialog.open) return;
+    opener=byId('result-grade');
     form.elements.level.value=level;
     describeOptions();
-    byId('revision-boundary').textContent='將以'+levels[level]+'重新批改。確認費用前不會送出。';
+    cancel.focus({preventScroll:true});
   }
   window.OCRRevision = {chooseLevel,optionsFor, render: renderReview, showing, view, levelName, positionActions};
 })();

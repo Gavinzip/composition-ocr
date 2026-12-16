@@ -40,7 +40,7 @@ def create_site(port, settings, *, preview=False, reducto_config=None):
     page = page.replace('</body>', (STATIC / dialogs).read_text(encoding='utf-8') + '</body>')
     if preview:
         page = page.replace('先核對辨識出的原文，再決定是否送出批改。', '可辨識、核對與儲存原文。隔離預覽，不能送批。')
-        page = page.replace('>查看費用</button>', '>返回核對</button>')
+        page = page.replace('>確認批改</button>', '>返回核對</button>')
     else:
         page = page.replace('</head>', '<link rel="stylesheet" href="/static/luna.css?v=4">'
                             '<script defer src="/static/luna-progress.js?v=2"></script>'

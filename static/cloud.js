@@ -34,7 +34,7 @@
   window.OCRLocal={request,settings,review:async()=>{
     const data=await settings();
     if(data.remaining<2)throw Error("批改需要 2 次額度。");
-    return confirm(source==='platform'?'要使用平台額度重新批改這篇作文嗎？':'要使用個人訂閱重新批改這篇作文嗎？') ? data.revision : null;
+    return data.revision;
   }};
   refresh();
 })();

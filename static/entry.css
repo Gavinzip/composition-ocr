@@ -715,24 +715,68 @@ body:has(.folio-header) #workspace .folio-bar {
 @media(max-width:700px){
   .folio-header .site-actions {gap:8px}
   body:has(.folio-header) #workspace .reading-dock {margin-top:10px}
-  body:has(.folio-header) #workspace .folio-bar {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 6px;align-items:center}
-  #workspace .folio-bar .doc-ident {display:contents}
-  #workspace .folio-bar .title-row {grid-column:1/-1;grid-row:1}
-  #workspace .folio-bar .essay-settings {grid-row:2;grid-column:1;gap:0}
-  #workspace .folio-bar .result-actions {grid-row:2;grid-column:2;gap:3px}
-  #workspace .folio-bar #revision-band {grid-column:1/-1;grid-row:3}
-  #workspace .folio-bar .result-info {grid-row:4;grid-column:1/-1}
-  #workspace .folio-bar .grade-picker .model-choices {left:0;right:auto}
   #workspace .folio-bar .result-actions button,#workspace .essay-settings .ocr-model-trigger {font-size:13px}
 }
-@media(max-width:379px){
-  #workspace .folio-bar .essay-settings {grid-column:1/-1}
-  #workspace .folio-bar .result-actions {grid-row:3;grid-column:1/-1;justify-content:flex-end;gap:12px}
-  #workspace .folio-bar #revision-band,#workspace .folio-bar #revision-band:has(#revision-status:not(:empty)) {grid-row:4}
-  #workspace .folio-bar .result-info {grid-row:5}
-  #workspace .folio-bar .grade-picker .model-choices {left:clamp(-80px,100vw - 380px,0px)}
-}
+#workspace .folio-bar #paper-scope {background-color:#e9ede8}
+#workspace .folio-bar #paper-scope:is(:hover,:focus-visible) {background-color:#e0ece5}
 #workspace .folio-bar #paper-scope[aria-pressed=true] {background:#c7ddd2;color:#133e34}
 @media(prefers-reduced-motion:no-preference){
   #workspace .folio-bar #paper-scope {transition:background-color .2s ease,color .2s ease}
 }
+
+/* Document toolbar: keep the title, settings and view controls on one baseline. */
+@media(min-width:840px){
+  body:has(.folio-header) #workspace .folio-bar {grid-template-columns:minmax(0,1fr) auto auto;gap:0 16px}
+  #document-rail ~ #workspace .folio-bar .doc-ident {display:flex;width:auto;align-items:center;gap:18px;grid-row:1}
+  #workspace .folio-bar .title-row {min-width:0;flex:0 1 auto}
+  #workspace .folio-bar #result-name {font-size:clamp(22px,2vw,28px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #workspace .folio-bar .essay-settings {flex:none;flex-wrap:nowrap;gap:5px}
+  #workspace .folio-bar #revision-band {grid-column:2;grid-row:1;padding:0}
+  #workspace .folio-bar .result-actions {grid-column:3;border-left:1px solid #c5d1c9;padding-left:16px}
+}
+#workspace .folio-bar #proof-bar {gap:4px}
+#workspace .folio-bar #check-suspects {border-radius:20px;background:#f8edd6;color:#774900;padding-inline:12px}
+#workspace .folio-bar #check-suspects:hover {background:#f3dfb8}
+#workspace .folio-bar .essay-settings .ocr-model-trigger {background:#ffffff85;border-radius:12px;padding-inline:11px}
+#workspace .folio-bar .essay-settings .ocr-model-trigger:is(:hover,[aria-expanded=true]) {background:#d2e3d9}
+#workspace .folio-bar .grade-picker .model-choices {width:200px;border-radius:16px;padding:8px;box-shadow:0 12px 32px #173b3021,0 2px 5px #173b300a}
+#workspace .folio-bar .grade-picker .model-choices button {font-size:15px;font-weight:550;padding-inline:12px}
+#workspace .folio-bar .grade-picker .model-choices button[aria-current=true]::after {content:'✓';margin-left:auto}
+@media(max-width:839px){
+  body:has(.folio-header) #workspace .folio-bar {grid-template-columns:minmax(0,1fr) auto;gap:5px}
+  #workspace .folio-bar .doc-ident {display:contents}
+  #workspace .folio-bar .grade-picker .model-choices {right:auto;left:0}
+  #workspace .folio-bar .title-row {grid-area:1/1}
+  #workspace .folio-bar #revision-band {grid-area:1/2;padding:0}
+  #workspace .folio-bar .essay-settings {grid-area:2/1;flex-wrap:nowrap;gap:4px}
+  #workspace .folio-bar .result-actions {grid-area:2/2;gap:3px}
+  #workspace .folio-bar .essay-settings .ocr-model-trigger {padding-inline:6px}
+  #workspace .folio-bar #result-name {font-size:20px}
+  #workspace .folio-bar #check-suspects {padding-inline:7px}
+}
+@media(max-width:359px){
+  #workspace .folio-bar .grade-picker .model-choices {left:clamp(-60px,100vw - 380px,0px)}
+  #workspace .folio-bar .essay-settings {grid-column:1/-1}
+  #workspace .folio-bar .result-actions {grid-area:3/1/4/-1;justify-content:flex-end}
+  #workspace .folio-bar #revision-band:has(#revision-status:not(:empty)) {grid-row:4}
+}
+#revision-dialog {width:min(420px,calc(100vw - 32px));max-height:90dvh;padding:24px;border:1px solid #ced8cf;border-radius:22px;background:#fffef8;color:#1c342d;box-shadow:0 24px 80px #0d241f35}
+#revision-dialog::backdrop {background:#102d264d}
+#revision-dialog #revision-title {font:700 24px/1.45 var(--serif)}
+#revision-dialog #revision-form {display:grid;gap:15px;margin-top:18px}
+#revision-dialog #revision-brief {padding:14px 16px;border-radius:12px;background:#ebf2ec}
+#revision-dialog #revision-brief h3 {font:700 21px/1.45 var(--serif);color:#183e34}
+#revision-dialog #revision-brief p {margin:5px 0 0;color:#31594d;font-size:15px}
+#revision-dialog #edit-options {margin:0;border:0}
+#revision-dialog #edit-options summary {font-size:14px;padding:6px 0;color:#235647}
+#revision-dialog #revision-boundary {margin:0;font-size:14px;line-height:1.7;color:#52655e}
+#revision-error:empty {display:none}
+.revision-footer {display:flex;justify-content:flex-end;gap:10px}
+.revision-footer button {min-height:44px;padding:8px 20px;border-radius:11px}
+.revision-footer button:first-child {background:transparent;border-color:transparent}
+@media(min-width:360px) and (max-width:389px){
+  #workspace .folio-bar .result-actions button {padding-inline:5px}
+  #workspace .folio-bar .essay-settings .ocr-model-trigger {padding-inline:4px}
+}
+
+.paper-column {display:contents}
