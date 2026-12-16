@@ -126,3 +126,12 @@ test('strong fluency feedback and contextual detail use separate margin treatmen
   assert.match(notes[1].reason,/讓我們滿載而歸/);
   assert.equal(notes[1].mark,false);
 });
+
+test('local grammar is visible only on the verified original cell',()=>{
+  const {notesFor}=require('../static/folio.js');
+  const mark={kind:'replace',paragraph:1,start:1,end:2,quote:'的',replacement:'得',
+    cell_ids:['c02_r03'],reason:'程度補語',evidence:'local_grammar'};
+  const review={mode:'luna_text',marks:[mark],idioms:[],suggestions:[]};
+  assert.equal(notesFor(review,{},()=>['c02_r03']).length,1);
+  assert.equal(notesFor(review,{},()=>['c02_r04']).length,0);
+});

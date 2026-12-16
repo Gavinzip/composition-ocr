@@ -13,7 +13,7 @@ function workbench({fail=false}={}) {
   });
   const pages=[page(1),{source:{page:2}},page(3)], docs=[], group={pages,docs:[]};
   const imageData=()=>({model_image:'mock',ink_rows:{},reader:'sol',ticket:'test'});
-  const markup=()=>({original_text:'文字'});
+  const markup=()=>({original_text:'文字',level:'middle',marks:[]});
   const scope={
     window:{},document:{getElementById:()=>node,querySelector:()=>node},
     performance,AbortSignal,setTimeout,requestAnimationFrame() {},
@@ -35,7 +35,7 @@ function workbench({fail=false}={}) {
           cells:[{cell_id:'c01_r01',text:body.file}], timing:{}
         })};
       }
-      if(path==='prepare-text')return {ok:true,json:async()=>({ticket:'grade'})};
+      if(path==='prepare-text')return {ok:true,json:async()=>({ticket:'grade',local:[markup(),markup()]})};
       if(path==='annotate'){
         marks.push(JSON.parse(body));
         return {ok:true,json:async()=>({...markup(),continuations:[markup()]})};
@@ -53,7 +53,7 @@ function workbench({fail=false}={}) {
           secondFinished,releaseFirst:()=>finishFirst(),requests,marks,group};
 }
 
-test('two nonblank pages overlap, retain source order and submit exactly one whole-essay grade', {timeout:3000},async()=>{
+test('two nonblank pages overlap, retain source order and submit the same full essay for both review parts', {timeout:3000},async()=>{
   const w=workbench();
   const run=w.scan();
   await w.secondFinished;
@@ -63,7 +63,9 @@ test('two nonblank pages overlap, retain source order and submit exactly one who
   await run;
   assert.deepEqual(w.group.docs.map(d=>d.source.page),[1,3]);
   assert.equal(w.group.state,'done');
-  assert.equal(w.marks.length,1);
+  assert.deepEqual(w.marks.map(m=>m.part).sort(),['coaching','corrections']);
+  assert.deepEqual(w.marks[0].continuations,w.marks[1].continuations);
+  assert.deepEqual(w.marks[0].columns,w.marks[1].columns);
   assert.equal(w.marks[0].columns.c01.r01,'1');
   assert.equal(w.marks[0].continuations[0].columns.c01.r01,'3');
 });

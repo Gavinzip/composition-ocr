@@ -13,11 +13,12 @@ from pydantic import BaseModel, ConfigDict, Field, create_model, model_validator
 
 from app.essay_review import (EssayResult, Idiom, LEVELS, REVIEW_RULES, anchor_advice, openai_config,
                               review_slot, unused_idioms)
+from app.services.review_parts import Advice, EDIT_RULES, ADVICE_RULES
 from app.main import analyze_image, image_data, templates
 from app.services import openai_response, numbered_grid, reducto_reader
 from app.services.luna_strips import strip_slots, render_strips
 from app.services.grid_detector import build_grid
-from app.services.essay_annotations import ProposedMark, UncertainRange, anchor_marks, prefer_spelling, spelling_marks
+from app.services.essay_annotations import ProposedMark, UncertainRange, anchor_marks, prefer_spelling, spelling_marks, grammar_marks
 
 
 router = APIRouter()
@@ -81,6 +82,16 @@ class ProofreadingMark(ProposedMark):
 
 class ManuscriptReview(EssayResult):
     marks: list[ProofreadingMark]
+    suggestions: list[PlacedComment] = Field(max_length=4)
+    idioms: list[PlacedIdiom] = Field(max_length=5)
+
+
+class Corrections(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    marks: list[ProofreadingMark]
+
+
+class Coaching(Advice):
     suggestions: list[PlacedComment] = Field(max_length=4)
     idioms: list[PlacedIdiom] = Field(max_length=5)
 
@@ -152,6 +163,7 @@ class DraftPage(BaseModel):
 
 
 class TextDraft(DraftPage):
+    part: Literal['combined','corrections','coaching'] = 'combined'
     options: Options
     source: Literal['luna_image','reducto_image','typeset_example'] = 'luna_image'
     continuations: list[DraftPage] = Field(default_factory=list, max_length=49)
@@ -216,7 +228,7 @@ def read_cells(page, columns, *, unreadable_offsets=None):
     return paragraphs, owners, uncertain
 
 
-def apply_review(page, options, result, paragraphs, owners, uncertain, *, source='luna_image'):
+def apply_review(page, options, result, paragraphs, owners, uncertain, *, source='luna_image', use_rules=False):
     text = '\n\n'.join(paragraphs)
     marks, discarded = anchor_marks(result.marks, paragraphs, uncertain)
     # A proposal touching a gap cannot be shown as a correction. The gap itself
@@ -227,7 +239,10 @@ def apply_review(page, options, result, paragraphs, owners, uncertain, *, source
         ids = owners[mark['paragraph']-1][mark['start']:mark['end']]
         mark['cell_ids'] = list(dict.fromkeys(ids))
         mark['evidence'] = ('typeset_original' if source=='typeset_example' else 'reducto_transcription' if source=='reducto_image' else 'luna_transcription')
-    edits = prefer_spelling(edits, spelling_marks(paragraphs, owners, uncertain))
+    rules = spelling_marks(paragraphs, owners, uncertain)
+    if use_rules:
+        rules.extend(grammar_marks(paragraphs, owners, uncertain))
+    edits = prefer_spelling(edits, rules)
     focus = [entry for entry in result.focus if options.title or entry.category=='inconsistency']
     page['essay_markup'] = {
         **options.model_dump(), 'original_text':text, 'marks':edits, 'discarded':discarded,
@@ -277,7 +292,8 @@ def prepare_image(data, template_id, corners, options, *, reader=None):
 
 def run_model(headers, content, instructions, schema, stage, *, reader_model=None):
     reading = stage == 'image_read'
-    requested = reader_model if reading else openai_response.GRADER
+    requested = reader_model if reading else (
+        openai_response.MODEL if stage in ('corrections','coaching') else openai_response.GRADER)
     if requested not in READERS.values() or requested == reducto_reader.MODEL:
         raise ValueError('不支援的讀圖模型')
     audit = {'provider':'openai', 'model':requested, 'stage':stage,
@@ -467,10 +483,28 @@ def page_reviews(chunks, draft, result):
         part = result if len(chunks)==1 else result.model_copy(update={
             key:local(getattr(result,key)) for key in
             ('marks','suggestions','focus','idioms','improvements')})
-        apply_review(page, draft.options, part, paragraphs, owners, uncertain, source=draft.source)
+        apply_review(page, draft.options, part, paragraphs, owners, uncertain, source=draft.source,
+                     use_rules=draft.part == "corrections")
         reviews.append(page['essay_markup'])
         offset += len(paragraphs)
     return reviews
+
+
+def review_part(chunks, draft, content, headers):
+    part = draft.part
+    if part == 'combined':
+        result, audit = run_model(headers, content, REVIEW_RULES+'\n'+PROOFREAD, ManuscriptReview, 'text_review')
+    else:
+        rules, schema = (EDIT_RULES, Corrections) if part == 'corrections' else (ADVICE_RULES, Coaching)
+        answer, audit = run_model(headers, content, rules, schema, part)
+        result = ManuscriptReview.model_validate({**dict(marks=[],suggestions=[],focus=[],idioms=[],improvements=[]),
+                                                  **answer.model_dump()})
+    reviews = page_reviews(chunks, draft, result)
+    for review in reviews:
+        review['model'] = audit['model']
+        if part == 'coaching':
+            review['marks'] = []
+    return {**reviews[0], 'continuations':reviews[1:], 'audit':audit, 'proposed':len(result.marks)}
 
 
 @router.post('/api/luna/prepare-text')
@@ -483,9 +517,13 @@ def annotate(request: Request, draft: TextDraft):
     chunks, content = draft_text(draft)
     digest = hashlib.sha256(draft.model_dump_json().encode()).digest()
     if not sending:
-        return {'ticket':issue_ticket(request, digest)}
+        reply = {'ticket':issue_ticket(request, digest)}
+        if draft.part == 'corrections':
+            empty = ManuscriptReview(marks=[], suggestions=[], focus=[], idioms=[], improvements=[])
+            reply['local'] = page_reviews(chunks,draft,empty)
+            for item in reply['local']:
+                item.update(provider='local', model='local')
+        return reply
     with review_slot(request):
         headers = approved_headers(request, expected, digest)
-        result, audit = run_model(headers, content, REVIEW_RULES+'\n'+PROOFREAD, ManuscriptReview, 'text_review')
-    reviews = page_reviews(chunks, draft, result)
-    return {**reviews[0], 'continuations':reviews[1:], 'audit':audit, 'proposed':len(result.marks)}
+        return review_part(chunks, draft, content, headers)

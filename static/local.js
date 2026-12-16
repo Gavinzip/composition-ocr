@@ -161,7 +161,7 @@
     }
     const consent = get('local-consent');
     get('local-scope').textContent = window.Luna?.textOnly(doc.result)
-      ? '只把目前謄文、題目與批改條件交給 OpenAI Luna，不重傳影像。一次文字請求，按用量計費。'
+      ? '只把目前謄文、題目與批改條件交給 OpenAI Luna，不重傳影像。訂正與寫作建議共兩次文字請求，按用量計費。'
       : defaultScope;
     const options = doc.essayOptions;
     const level = Grades.labels[options.level];

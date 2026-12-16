@@ -94,6 +94,34 @@ ITALIAN_NOODLES = re.compile(
 )
 
 
+# Match context as well as the target. Never edit across uncertain OCR cells.
+LOCAL_EDITS = (
+    (r'(?P<target>以)經(?=到|是|有|完|把|看|走|吃|在|做|去|來|離|學|過)', '已', '表示事情已發生，用「已經」。'),
+    (r'(?P<target>錯)折(?=感|使|讓|後)', '挫', '碰到困難或失敗用「挫折」。'),
+    (r'迫不(?P<target>急)待', '及', '來不及等待，寫成「迫不及待」。'),
+    (r'再接再(?P<target>勵)', '厲', '繼續努力的成語是「再接再厲」。'),
+    (r'(?:噴灑|施用|殘留|不噴|不用|使用)(?P<target>濃)藥', '農', '用在農作物上的藥劑稱作農藥。'),
+    (r'(?:跑|跳|疊|爬|飛|站|游|舉|唱)(?P<target>的)最(?:高|快|遠|低|慢|好)(?=$|[，。！、？]|再來|就|才)', '得', '動作後面說明程度，用「得」。'),
+    (r'(?:下次|下回)(?:還能|希望能|能|可以|還可以)(?P<target>在)(?:來|去|看到|見到|參加)(?=$|[，。！？]|這次|一次)', '再', '表示下一次重做同一件事，用「再」。'),
+    (r'(?:了|過|完|分|鐘|天|時|秒)(?P<target>之)又(?:去|來|回|到)了', '+後', '「之後」銜接前後發生的事情。'),
+    (r'(?<![的目])的(?P<target>的)(?!的|確|士|話|目|時候)', '', '連續兩個結構助詞重複，刪去一個。'),
+)
+
+
+def grammar_marks(paragraphs, owners, uncertain):
+    for number, text in enumerate(paragraphs, 1):
+        for pattern, replacement, reason in LOCAL_EDITS:
+            for match in re.finditer(pattern, text):
+                if any(g.paragraph==number and match.start() <= g.end and match.end() >= g.start for g in uncertain):
+                    continue
+                start,end=match.span('target')
+                ids=list(dict.fromkeys(owners[number-1][start:end]))
+                if ids and len(ids)==1 and owners[number-1].count(ids[0])==1:
+                    yield dict(paragraph=number, start=start, end=end, quote=text[start:end],
+                               kind='insert' if replacement.startswith('+') else 'replace' if replacement else 'delete',
+                               replacement=replacement.lstrip('+'), reason=reason, cell_ids=ids, evidence='local_grammar')
+
+
 def spelling_marks(paragraphs, owners, uncertain):
     """Confirm a food-name spelling and emit only the existing character's cell."""
     marks = []
@@ -116,6 +144,7 @@ def spelling_marks(paragraphs, owners, uncertain):
 def prefer_spelling(marks, spelling):
     kept = [m for m in marks if not any(
         s['paragraph'] == m['paragraph'] and s['start'] < m['end'] and s['end'] > m['start']
+        and (s.get('kind') == 'insert') == (m.get('kind') == 'insert')
         for s in spelling
     )]
     return sorted([*kept, *spelling], key=lambda mark: (mark['paragraph'], mark['start']))

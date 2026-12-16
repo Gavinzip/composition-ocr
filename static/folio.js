@@ -86,7 +86,7 @@
         return;
       }
       const unsure = type==='verify' || item.needs_review ||
-        (mark && !['confirmed_reference','vision_read','luna_transcription','reducto_transcription','typeset_original','taiwan_spelling'].includes(item.evidence));
+        (mark && !['confirmed_reference','vision_read','luna_transcription','reducto_transcription','typeset_original','taiwan_spelling','local_grammar'].includes(item.evidence));
       // Uncertain language and unverified anchors never become OCR warnings.
       if (unsure) {
         if (!textReview) page.push('批註待核對「'+(item.quote || '原稿')+'」');

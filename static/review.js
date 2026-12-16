@@ -163,7 +163,7 @@
     if(result.ai_runs?.length){
       const runs=result.ai_runs,tokenRuns=runs.filter(r=>r.provider!=='reducto'),known=tokenRuns.length && tokenRuns.every(r=>Number.isInteger(r.usage?.total_tokens));
       const calls=runs.reduce((sum,r)=>sum+(r.api_calls??1),0);
-      const labels = {image_review:'讀圖與批改', image_read:'原稿讀圖', text_review:'逐句批改', location:'AI 定位', vision:'影像辨識'};
+      const labels = {image_review:'讀圖與批改', image_read:'原稿讀圖', text_review:'逐句批改', corrections:'逐句訂正', coaching:'寫作建議', location:'AI 定位', vision:'影像辨識'};
       const stages = runs.map(r => {
         const elapsed = Number.isFinite(r.elapsed_seconds) ? ' · '+r.elapsed_seconds+' 秒' : '';
         const state = r.status === 'completed' ? '已回覆' : r.status === 'partial' ? '部分回覆' : '未完成';
@@ -172,6 +172,8 @@
       });
       const first = result.timing?.submission_to_transcript_seconds;
       if (Number.isFinite(first)) stages.push('送出至看到辨識稿 '+first+' 秒');
+      const mark=result.timing?.submission_to_first_mark_seconds;
+      if(Number.isFinite(mark)) stages.push('送出至首筆訂正 '+mark+' 秒');
       const total = result.timing?.submission_to_display_seconds;
       if (Number.isFinite(total)) stages.push((Number.isFinite(first) ? '送出至顯示結果 ' : '首次送出至顯示 ')+total+' 秒');
       return {count:known?String(tokenRuns.reduce((sum,r)=>sum+r.usage.total_tokens,0))+(tokenRuns.length<runs.length?'（僅 OpenAI）':''):tokenRuns.length?'未完整提供':'按頁',detail:stages.join('；')+`（${runs.length} 次處理，${calls} 次 API 呼叫）`};

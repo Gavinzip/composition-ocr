@@ -22,17 +22,18 @@
       document.querySelectorAll('#reader-choice input').forEach(input=>{
         input.disabled=!data.models.includes(models[input.value]);
       });
-      if(!data.models.includes(models.terra))throw Error('個人訂閱無法使用 Terra，未改用平台額度。');
+      if(!data.models.includes(models.luna))throw Error('個人訂閱無法使用 Luna，未改用平台額度。');
       usage.textContent='個人 ChatGPT 訂閱 · 不扣平台額度';
       return {...data,revision:source};
     }
-    usage.textContent='今日共用額度剩 '+data.remaining+' / '+data.limit+' 次 · 讀圖、批改分開計次';
+    usage.textContent='今日共用額度剩 '+data.remaining+' / '+data.limit+' 次 · 讀圖每頁 1 次，批改每篇每學段 2 次';
     if(!data.remaining) throw Error('今日平台額度已用完，台北時間午夜重設。');
     return {...data, revision:data.source};
   }
   function refresh(){settings().catch(error=>{usage.textContent=error.message;});}
   window.OCRLocal={request,settings,review:async()=>{
     const data=await settings();
+    if(data.remaining<2)throw Error("批改需要 2 次額度。");
     return confirm(source==='platform'?'要使用平台額度重新批改這篇作文嗎？':'要使用個人訂閱重新批改這篇作文嗎？') ? data.revision : null;
   }};
   refresh();
