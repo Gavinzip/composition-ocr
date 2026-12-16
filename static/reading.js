@@ -45,7 +45,6 @@
   info.hidden=true;
   info.innerHTML='<canvas width="96" height="96" aria-label="原稿筆跡"></canvas><div aria-live="polite"><strong></strong> <span></span></div><button id="edit-glyph">修改文字</button><button aria-label="收起說明">×</button>';
   dock.append(info);
-  const pos=el('span','','folio-position');
   const modelControl=el('div','','model-view glide-picker');
   const modelTrigger=el('button','','ocr-model-trigger tray-trigger');
   modelTrigger.id='result-reader';
@@ -75,42 +74,39 @@
     options[Math.max(0,Math.min(options.length-1,target))]?.focus({preventScroll:true});
   });
   const modelLabel=el('span','','reading-model');
-  const titleRow=get('result-name').parentElement;
+  const settings=el('div','','essay-settings');
   const gradePicker=Grades.picker('result',level=>OCRRevision.chooseLevel(level));
-  titleRow.append(modelControl,modelLabel,gradePicker.node);
-  bar.querySelector('.result-info').replaceChildren(pos);
+  settings.append(modelControl,modelLabel,gradePicker.node);
+  bar.querySelector('.title-row').after(settings);
   const siteBar=document.querySelector('.site-bar');
   const siteHeader=siteBar.closest('header');
   const navigation=siteBar.querySelector('.site-actions');
   const siteSettings=navigation.querySelector('a[href="/admin"]');
   const account=get('logout');
   if(account && siteSettings)siteSettings.hidden=true;
-  const docIdent=bar.querySelector('.doc-ident');
-  const narrow=matchMedia('(max-width: 899px)');
+  const compactNav=matchMedia('(max-width: 560px)');
   function positionToolbar(){
     const navItems=get('document-actions');
-    const examples=get('browse-examples');
     const mounted=!get('results').hidden && !get('workspace').hidden && !paper.hidden;
     siteHeader.classList.toggle('folio-header',mounted);
     extra.hidden=!mounted;
+    const band=get('revision-band');
+    if(mounted && band.parentNode!==bar) bar.append(band);
+    if(!mounted && band.parentNode===bar) priority.before(band);
+    const compose=get('new-essay');
+    if(mounted && !compactNav.matches) get('mobile-menu').before(compose);
+    else navItems.insertBefore(compose,extra);
     if(account) (mounted ? navItems : navigation).append(account);
-    if(mounted){
-      if(bar.parentNode!==siteBar)navigation.before(bar);
-      if(examples && examples.parentNode!==navItems)navItems.prepend(examples);
-      if(siteSettings && siteSettings.parentNode!==navItems)navItems.insertBefore(siteSettings,extra);
-    }else{
-      if(bar.parentNode!==dock)dock.prepend(bar);
-      if(examples && examples.parentNode!==navigation)get('mobile-menu').before(examples);
-      if(siteSettings && siteSettings.parentNode!==navigation)navigation.append(siteSettings);
+    if(siteSettings){
+      if(mounted) navItems.insertBefore(siteSettings,extra);
+      else navigation.append(siteSettings);
     }
-    const target=mounted && narrow.matches ? dock : bar;
-    if(docIdent.parentNode!==target)target.prepend(docIdent);
   }
   const toolbarState=new MutationObserver(positionToolbar);
   for(const node of [get('results'),get('workspace'),paper]){
     toolbarState.observe(node,{attributes:true,attributeFilter:['hidden']});
   }
-  narrow.addEventListener('change',positionToolbar);
+  compactNav.addEventListener('change',positionToolbar);
 
   function shortReader(label) {
     return {'gpt-6.2-sol':'Sol','gpt-6.1-terra':'Terra','gpt-6-luna':'Luna'}[label] || label;
@@ -130,6 +126,7 @@
       const label=EssayBook.reader(version[0].result);
       const button=el('button',shortReader(label));
       button.setAttribute('aria-label',label);
+      window.Luna?.markRecommended(button,shortReader(label));
       button.type='button';
       if (version.includes(doc)) button.setAttribute('aria-current','true');
       button.onclick=async()=>{
@@ -159,6 +156,7 @@
     const options=missing.map(key=>{
       const button=el('button',Luna.readerName(key));
       button.type='button';
+      Luna.markRecommended(button,Luna.readerName(key));
       button.append(el('small','準備辨識'));
       button.onclick=async()=>{
         modelMenu.close(true);
@@ -250,20 +248,6 @@
     const other=others.find(s=>s.doc===doc);
     if(other)await selectSheet(other);
   }
-  function pageInfo(){
-    if(!current() || !paper.clientWidth)return;
-    const list=sheets(), doc=visibleDoc();
-    const index=list.findIndex(s=>s.doc===doc);
-    const number=doc.source?.page || 1;
-
-    pos.textContent=list.length===1 && doc.source?.total_pages>1 ?
-      '僅第 '+number+' 頁' : (index+1)+' / '+list.length+' 頁';
-  }
-  let scrollFrame;
-  window.addEventListener('scroll',()=>{
-    if(scrollFrame || !others.length)return;
-    scrollFrame=requestAnimationFrame(()=>{scrollFrame=0;pageInfo();});
-  },{passive:true});
   function refreshDesk(){
     info.hidden=true;
     const list=sheets();
@@ -286,7 +270,6 @@
     const annotated=list.some(s=>s.doc.result.essay_markup);
     menu.querySelector('[data-kind=html] .save-label').textContent=annotated?'下載批改稿':'下載辨識稿';
     get('view-manuscript').textContent='核對文字';
-    pageInfo();
   }
   function context(id,entry){
     const cell=selectedCell();
@@ -407,7 +390,6 @@
     const {columns,rows} = doc.result.template;
     const zoom = doc.enlarged ?? (innerWidth<760);
     for(const item of sheets()) item.doc.enlarged=zoom;
-    pageInfo();
     scope.hidden = false;
     scope.textContent = zoom ? '整頁' : '放大';
     scope.setAttribute('aria-pressed', String(zoom));
@@ -526,12 +508,13 @@
     clearPages();
     scroll.dataset.page=doc.source?.page || 1;
     const pages = OriginalFile.siblings(doc);
-    if (pages.length<2) return;
     paper.classList.add('continuous');
     let anchor=scroll;
     for (const page of pages) {
       const label = el('div','', 'sheet-label');
-      label.append(el('span','第 '+page.source.page+' / '+page.source.total_pages+' 頁'));
+      const number=page.source?.page || 1;
+      const total=page.source?.total_pages || pages.length;
+      label.append(el('span',pages.length===1 && total>1 ? '僅第 '+number+' 頁' : number+' / '+total+' 頁'));
       let frame = scroll;
       if (page!==doc) {
         const otherGrid=el('div','','continuation-grid');
@@ -549,10 +532,12 @@
         notes.forEach(note=>decorate(note,sheet));
         others.push(sheet);
       }
-      if (page===pages[0]){ if(page!==doc) scroll.before(frame); continue; }
-      if (page.source.page<doc.source.page) scroll.before(label,frame);
-      else if (page===doc) scroll.before(label);
-      else { anchor.after(label,frame); anchor=frame; }
+      if (page.source?.page<doc.source?.page) scroll.before(frame,label);
+      else {
+        if(frame!==scroll) anchor.after(frame);
+        frame.after(label);
+        anchor=label;
+      }
     }
   }
   function setView(mode) {
