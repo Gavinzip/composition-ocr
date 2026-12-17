@@ -135,3 +135,17 @@ test('local grammar is visible only on the verified original cell',()=>{
   assert.equal(notesFor(review,{},()=>['c02_r03']).length,1);
   assert.equal(notesFor(review,{},()=>['c02_r04']).length,0);
 });
+
+test('right margin export separates deletion strokes from insertion at a grid boundary',()=>{
+  global.Folio=require('../static/folio.js');
+  const print=require('../static/print.js');
+  const result={template:{rows:5,columns:1},cells:[{column:0,row:0,cell_id:'a',text:'的'}]};
+  const side={textContent:'在',dataset:{kind:'insert'},classList:{contains:c=>c==='insertion'}};
+  const entries=[{mark:true,type:'delete',ids:['a'],parts:[]},
+    {type:'insert',parts:[{col:0,row:1,end:2,length:1,side}]}];
+  const svg=print.annotated(result,entries,'');
+  assert.match(svg,/v34m8 -34v34/);
+  assert.doesNotMatch(svg,/刪|l32 -32/);
+  assert.match(svg,/124l7 6 -7 6/);
+  assert.ok(Number(svg.match(/<text x="([\d.]+)"[^>]*>在</)[1])>52);
+});

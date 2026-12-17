@@ -4,7 +4,7 @@
     const lanes = Array.from({length:columns}, () => []);
     const widths = lanes.map(() => 0);
     const notes = [];
-    for (const {parts} of entries) {
+    for (const {parts,type} of entries) {
       for (const part of parts) {
         const {col,row,end,length} = part;
         // Expanded explanations must fit the visible section even on a short phone.
@@ -12,7 +12,8 @@
         const capacity = Math.max(1, Math.floor((limit-.34)/.5));
         const lines = Math.max(1, Math.ceil(length / capacity));
         const extent = Math.min(rows, Math.max(end-row, Math.ceil(length/lines)*.5+.34));
-        const start = Math.min(row, rows-extent);
+        // Position the first inserted character at the gap below its anchor.
+        const start = Math.min(type==='insert' ? row+.63 : row, rows-extent);
         const finish = start + extent;
         let inset = .03;
         for (const sibling of lanes[col]) {

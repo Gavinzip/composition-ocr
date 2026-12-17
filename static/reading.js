@@ -364,7 +364,7 @@
           if (!marks.has(id)) marks.set(id,[]);
           marks.get(id).push(entry);
         }
-        button.dataset.ink ??= unsure ? 'verify' : type;
+        if (type === 'delete' || type === 'replace' || !button.dataset.ink) button.dataset.ink = unsure ? 'verify' : type;
         button.setAttribute('aria-expanded','false');
       }
       button.setAttribute('aria-label',button.getAttribute('aria-label') + '，' + label + ' ' + change +
@@ -374,6 +374,8 @@
       if (last && last.col === col) last.end = row+1;
       else sections.push({button,col,row,end:row+1});
     }
+    // Deletions remain selectable on the glyph without taking a margin lane.
+    if (type === 'delete') return;
     sections.forEach(({button,col,row,end},index) => {
       const side = el('span','', 'side-note');
       side.dataset.kind = unsure ? 'verify' : type;
@@ -433,7 +435,7 @@
     // Otherwise snapping one edge leaves a partial character at the other edge.
     if(zoom) widths.forEach((w,i)=>{ widths[i]=Math.ceil(w); });
     const lanes = new Set(notes.map(n=>n.part.col));
-    for (const button of grid.querySelectorAll('.cell')) button.classList.toggle('has-margin',lanes.has(+button.style.gridColumn-1));
+    for (const button of grid.querySelectorAll('.cell')) button.classList.toggle('has-margin',lanes.has(+button.style.gridColumn-2));
     const fit = Math.min((available-edge*2-2)/units,usableHeight/rows);
     const minSize = Math.max(innerWidth<760 ? 36 : 44,fit*1.52);
     // Fit complete character + annotation tracks at the right reading edge.
@@ -456,7 +458,7 @@
     for (const {part:{side,row,end},inset,start,extent} of notes) {
       side.style.height = extent*size+'px';
       side.style.setProperty('--span',(end-row)*size+'px');
-      side.style.right = (1+inset)*size+'px';
+      side.style.left = (1+inset)*size+'px';
       side.style.top = (start-row)*size+'px';
       side.style.setProperty('--anchor',(row-start)*size+'px');
     }

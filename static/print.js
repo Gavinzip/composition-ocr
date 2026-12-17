@@ -26,7 +26,7 @@
     const {columns,rows}=result.template;
     const {widths,notes,units}=root.Folio.layout(columns,rows,entries);
     const x=[];
-    widths.reduce((cursor,width,i)=>{x[i]=(cursor+width-1)*40+12;return cursor+width;},0);
+    widths.reduce((cursor,width,i)=>{x[i]=cursor*40+12;return cursor+width;},0);
     const height=rows*40+64, width=Math.ceil(units*40)+24;
     const ink=root.Folio.colors.correction;
     const paper=[`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="直排批改稿" font-family="Songti TC, Noto Serif TC, serif" text-anchor="middle" fill="#222c27">`,
@@ -41,14 +41,16 @@
         const size=56/letters.length;
         paper.push(`<text x="${left+20}" y="${top+20+size*.34}" font-size="${size}" font-family="monospace" textLength="34" lengthAdjust="spacingAndGlyphs">${escape(cell.text)}</text>`);
       } else letters.forEach((c,i)=>paper.push(`<text x="${left+20}" y="${top+2+step*(i+.81)}" font-size="${Math.min(step,29)}">${escape(c)}</text>`));
-      if(kind==='replace'||kind==='delete') paper.push(`<path d="M${left+4} ${top+36}l32 -32m-32 0l32 32" stroke="${ink}" stroke-width="2.5"/>`);
+      if(kind==='delete') paper.push(`<path d="M${left+16} ${top+3}v34m8 -34v34" stroke="${ink}" stroke-width="2.2"/>`);
+      if(kind==='replace') paper.push(`<path d="M${left+4} ${top+36}l32 -32m-32 0l32 32" stroke="${ink}" stroke-width="2.5"/>`);
     }
     for(const {part:{side,col,row,end},inset,start,extent} of notes) {
-      const left=x[col]-inset*40, top=50+40*start, capacity=Math.max(1,Math.floor((extent-.1)*2));
+      const left=x[col]+(1+inset)*40, top=50+40*start, capacity=Math.max(1,Math.floor((extent-.1)*2));
       const color=root.Folio.colors[side.dataset.tone] || ink;
-      if(side.classList.contains('insertion')) paper.push(`<path d="M${left+4} ${50+40*(row+(side.dataset.kind==='insert'?1:0))-6}l-7 6 7 6" stroke="${color}" stroke-width="2" fill="none"/>`);
+      if(side.classList.contains('insertion')) paper.push(`<path d="M${left-4} ${50+40*(row+(side.dataset.kind==='insert'?1:0))-6}l7 6 -7 6" stroke="${color}" stroke-width="2" fill="none"/>`);
       if(side.classList.contains('range')) paper.push(`<path d="M${left} ${50+40*row}v${(end-row)*40}" stroke="${color}"/>`);
-      Array.from(side.textContent).forEach((c,i)=>paper.push(`<text x="${left-13-23*Math.floor(i/capacity)}" y="${top+21+20*(i%capacity)}" font-size="18" fill="${color}">${escape(c)}</text>`));
+      const chars=Array.from(side.textContent), lastLine=Math.ceil(chars.length/capacity)-1;
+      chars.forEach((c,i)=>paper.push(`<text x="${left+13+23*(lastLine-Math.floor(i/capacity))}" y="${top+21+20*(i%capacity)}" font-size="18" fill="${color}">${escape(c)}</text>`));
     }
     return paper.join('')+'</svg>';
   }
