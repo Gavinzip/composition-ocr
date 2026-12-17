@@ -7,7 +7,7 @@ window.Lesson = (() => {
   const caption = lesson.querySelector('figcaption');
   caption.replaceChildren();
   document.querySelector('#example-figure')?.remove();
-  let record, tasks=[];
+  let cover, tasks=[];
   function stop(){tasks.forEach(clearTimeout);tasks=[];}
   function set(n){
     lesson.dataset.phase=n;
@@ -136,10 +136,26 @@ window.Lesson = (() => {
     await pending.get(name);
     return pages.get(id).book;
   }
+  // Fetch in parallel with the selected book. No paid endpoint is used here.
+  const packs=new Map();
+  async function openSample(id){
+    if(!cloud && !document.body.dataset.levelPacks)return ensure(id);
+    const key=id.split('-')[0];
+    if(!packs.has(key)) packs.set(key,read('/api/drive/'+key+'-levels').catch(error=>{
+      packs.delete(key);
+      throw error;
+    }));
+    const [book,pack]=await Promise.all([ensure(id),packs.get(key)]);
+    if(book.pack)return;
+    if(pack.filename!==book.file.name)throw Error('批註檔名不符。');
+    book.pack=Grades.prepare(book.pages,pack);
+  }
   async function register(item){
     const validated=[];
 
-    const file = new File([Uint8Array.from(atob(item.content),c=>c.charCodeAt(0))],item.filename,{type:'application/pdf'});
+    const bytes=Uint8Array.fromBase64 ? Uint8Array.fromBase64(item.content) :
+      Uint8Array.from(atob(item.content),c=>c.charCodeAt(0));
+    const file = new File([bytes],item.filename,{type:'application/pdf'});
     if(await fileSHA256(file)!==item.sha256) throw Error();
     // The sample title ends at the first empty square after the heading.
     // Keep isolated marks elsewhere in the column on the transcript itself.
@@ -184,21 +200,33 @@ window.Lesson = (() => {
     if(catalog.version!==3 || !Array.isArray(catalog.files))throw Error();
     if(cloud){
       for(const item of catalog.files)item.title=EssaySource.heading(item.heading)||item.title;
-      await ensure(catalog.defaultId);
     }
     else for(const item of catalog.files)await register(item);
+    showCatalog(catalog.files);
+  }
+  async function showCover(){
+    await ready;
+    if(!catalog || cover)return cover;
+    cover=loadCover().catch(()=>{
+      cover=null;
+      lesson.removeAttribute('aria-busy');
+      caption.textContent='手寫稿節錄暫時無法載入。';
+    });
+    return cover;
+  }
+  async function loadCover(){
+    const book=await ensure(catalog.defaultId);
     const featured = pages.get(catalog.defaultId);
     const paper=new Image();
     paper.src=featured.page.normalized;
     await paper.decode();
-    showCatalog(catalog.files);
     display(featured.page,paper);
     lesson.removeAttribute('aria-busy');
-    record=featured.page;
+
     play();
     const view=OriginalFile.button('查看原檔');
     view.id='example-original';
-    view.onclick=()=>OriginalFile.open(featured.book,record.source.page,[],view);
+    view.onclick=()=>OriginalFile.open(book,featured.page.source.page,[],view);
     caption.append(view);
     if(current()?.imported) OriginalFile.sync(current());
   }
@@ -206,7 +234,7 @@ window.Lesson = (() => {
   reduced.addEventListener('change',play);
   const ready=load().catch(()=>{
     lesson.removeAttribute('aria-busy');
-    record=null;
+    catalog=null;
     pages.clear();
     caption.textContent='手寫範例暫時無法載入。';
     if(personal || cloud){
@@ -223,16 +251,17 @@ window.Lesson = (() => {
     }
   }
   function uploadSamples() {
-    if(cloud && record)return catalog.files.map(item=>({file:{name:item.filename},title:item.title,
+    if(cloud && catalog)return catalog.files.map(item=>({file:{name:item.filename},title:item.title,
       pageCount:item.pages.length+item.blank.length,loadFile:async()=> (await ensure(item.pages[0].id)).file}));
     return [...pages.values()].filter(({page,book})=>page===book.pages[0])
       .map(({page,book})=>({file:book.file,title:book.title,pageCount:page.source.total_pages}));
   }
-  return {ready,originalFor,uploadSamples,get available(){return !!record;},get defaultId(){return record?.id;},
-    ensure,has:id=>pages.has(id) || Boolean(cloud && record && catalog.files.some(item=>item.pages.some(p=>p.id===id))),copyBook(id){
+  return {ready,openSample,showCover,originalFor,uploadSamples,get available(){return !!catalog;},get defaultId(){return catalog?.defaultId;},
+    ensure,has:id=>pages.has(id) || Boolean(cloud && catalog && catalog.files.some(item=>item.pages.some(p=>p.id===id))),copyBook(id){
       if(!pages.has(id)) throw Error('找不到這一頁的手寫範例。');
       const {book}=pages.get(id);
       const index=book.pages.findIndex(page=>page.id===id);
+      if(book.pack)return structuredClone({...book.pack,index});
       return structuredClone({pages:book.pages,index,versions:book.versions || []});
     }};
 })();

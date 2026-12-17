@@ -487,9 +487,9 @@
       const results=get('results');
       const id = match[1] || window.Lesson.defaultId;
       if (hash !== '#examples' && window.Lesson.has(id)) {
-        if(cloud){
+        {
           catalog.setAttribute('aria-busy','true');
-          try {await Lesson.ensure(id);}
+          try {await Lesson.openSample(id);}
           catch {catalog.querySelector('header p').textContent='範例暫時無法讀取，請重試。';location.hash='examples';return;}
           finally {catalog.removeAttribute('aria-busy');}
           if(hash!==location.hash || working || processing)return;
@@ -524,6 +524,7 @@
     entry.hidden = get('library').hidden = true;
     document.body.classList.add('on-welcome');
     get('welcome').hidden = false;
+    window.Lesson.showCover();
     window.scrollTo(0,0);
   }
   window.addEventListener('hashchange',route);
@@ -592,6 +593,7 @@
     setBusy(false);
     window.OCRStartup?.ready();
     if (location.hash && !files.length && !current()) route(false);
+    else if (!location.hash) window.Lesson.showCover();
 
   });
 })();

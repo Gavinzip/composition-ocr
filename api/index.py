@@ -60,6 +60,8 @@ def drive_sample(key: str, request: Request):
     from fastapi.responses import FileResponse
     if getattr(request.state, 'member_name', None) != 'demo':
         raise HTTPException(403, '僅供示範帳號使用。')
+    if key.endswith('-levels'):
+        return site_pages.level_pack(key[:-7])
     folder = site_pages.ROOT / 'app' / 'drive_grids'
     if key == 'index':
         return FileResponse(folder / 'index.json', media_type='application/json')

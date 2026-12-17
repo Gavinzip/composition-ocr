@@ -235,19 +235,31 @@ body.workspace-open { background:#eeeee8; min-height:100dvh; }
 #workspace .ink-priority button:enabled:hover {background:#fff8}
 #workspace .ink-priority button[aria-pressed=true] {background:#fffefa;color:#193a32;box-shadow:0 1px 4px #173e3020}
 #workspace .ink-priority button:focus-visible {outline:2px solid #216550;outline-offset:1px}
-@media (min-width:760px) and (min-height:460px) {
-  #workspace .ink-priority.in-margin {
-    position:sticky;top:calc(var(--reading-top) + 18px);align-self:start;z-index:2;
-    flex-direction:column;justify-content:flex-start;align-items:stretch;
-    width:122px;height:0;margin:0 0 0 4px;
-  }
-  .ink-priority.in-margin strong {padding:10px 14px 5px;font-size:13px}
-  #workspace .ink-priority.in-margin button {justify-content:flex-start;gap:11px;padding-inline:14px}
-  .ink-priority.in-margin button[aria-pressed=true]::after {content:"✓";margin-left:auto}
+/* Reserve a single gutter. Its size must not depend on the measured sheet. */
+#workspace { --ink-rail: 122px; }
+#workspace .ink-priority {
+  position:sticky;top:calc(var(--reading-top) + 10px);align-self:start;z-index:2;
+  flex-direction:column;justify-content:flex-start;align-items:stretch;
+  width:var(--ink-rail);height:0;margin:0;
 }
-@media (max-width:540px){
+#workspace .ink-priority:not([hidden]) ~ :is(#manuscript-view,.compare-spread):not([hidden]) {
+  margin-inline-start:calc(var(--ink-rail) + 12px);
+  width:auto;min-width:0;
+}
+.ink-priority strong {padding:10px 14px 5px;font-size:13px}
+#workspace .ink-priority button {justify-content:flex-start;gap:10px;padding-inline:12px;flex:none;min-height:44px}
+.ink-priority button[aria-pressed=true]::after {content:"✓";margin-left:auto}
+@media (max-width:900px), (max-height:540px) {
+  #workspace {--ink-rail:68px}
+  .ink-priority strong {padding:6px 0;text-align:center;margin:0;font-size:12px}
+  #workspace .ink-priority button {padding:0 4px;gap:5px;font-size:13px}
+  .ink-priority button[aria-pressed=true]::after {display:none}
+  .ink-priority button::before {width:7px;height:7px}
+  #workspace .ink-priority {gap:1px}
+}
+@media (max-height:460px) {
   .ink-priority strong {display:none}
-  #workspace .ink-priority button {padding:0 6px;gap:4px;min-height:44px}
+  #workspace .ink-priority {top:var(--reading-top)}
 }
 #workspace[data-priority=correction] .side-note:not([data-tone=correction]),
 #workspace[data-priority=detail] .side-note:not([data-tone=detail]),
@@ -264,4 +276,4 @@ body.workspace-open { background:#eeeee8; min-height:100dvh; }
   #workspace .ink-priority button:enabled:active {transform:scale(.96)}
   #workspace .side-note,#workspace [data-ink] .original-glyph::before,#workspace [data-ink] .original-glyph::after {transition:opacity .2s}
 }
-@media print {#workspace .ink-priority.in-margin,#workspace .ink-priority {display:none}}
+@media print {#workspace .ink-priority {display:none}}

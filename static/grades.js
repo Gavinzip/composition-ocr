@@ -84,10 +84,53 @@ window.Grades=(()=>{
       doc.essayOptions={...version.options};
       doc.view='markup';
       doc.imported=false;
-      doc.revisionStatus='';
+      doc.revisionStatus=version.reviews[i].missing_coaching?'此版本只有訂正，寫作建議尚未完成。':'';
       doc.revisionError=false;
       delete doc.reading;
     });
+  }
+  // The protected pack carries OCR glyphs and reviews only. Geometry and images
+  // always come from the same verified manuscript as the original-file viewer.
+  function prepare(originals,pack){
+    const readers=new Set();
+    const editions=pack.versions.map(({readings,levels})=>{
+      if(readings.length!==originals.length)throw Error('範例頁數不符。');
+      const pages=originals.map((base,i)=>{
+        const {cells,audit,id,source}=readings[i];
+        if(id!==base.id || Object.keys(cells).length!==base.cells.length)throw Error('範例格數不符。');
+        const page={...base,recognition_source:source,ai_runs:[audit],timing:{ocr_seconds:audit.elapsed_seconds},
+          cells:base.cells.map(c=>{
+            const glyph=cells[c.cell_id];
+            if(glyph!==null && typeof glyph!=='string')throw Error('範例缺少格位。');
+            const text=glyph??'';
+            return {...c,text,raw_text:text,ocr_text:text,blank:glyph==='',reference_text:null,
+              needs_review:glyph===null,vision_uncertain:glyph===null,review_reason:glyph===null?'此格筆跡存疑，請對照原稿。':''};
+          })};
+        for(const level of choices){
+          const review=levels[level]?.[i];
+          if(review?.level!==level || levels[level].length!==originals.length ||
+             !OCRFixtures.matchesGridReview({...page,essay_markup:review},EssaySource))
+            throw Error('範例批註與格位不符。');
+        }
+        return page;
+      });
+      const reader=EssayBook.reader(pages[0]);
+      if(!reader || readers.has(reader) || pages.some(p=>EssayBook.reader(p)!==reader))throw Error('範例辨識版本不符。');
+      readers.add(reader);
+      return {pages,levels};
+    });
+    if(editions.length!==4)throw Error('範例辨識版本不完整。');
+    const [main,...versions]=editions;
+    return {...main,versions};
+  }
+  function attach(pages,levels){
+    const variants=new Map(choices.map(level=>{
+      const reviews=levels[level].map(r=>AdvicePolicy.interpret(r));
+      const {title,genre,instructions}=reviews[0];
+      return [level,{reviews,options:{level,title,genre,instructions}}];
+    }));
+    books.set(pages[0],{results:pages.map(p=>p.result),signature:signature(pages),versions:variants});
+    activate(pages,variants.get(preferred()));
   }
   function sequence(first,multi){
     if(!multi)return [first];
@@ -110,7 +153,7 @@ window.Grades=(()=>{
     }
     return variants.get(options.level);
   }
-  return {mountUpload,picker,preferred,target,remember,labels,legacy,sequence,versions,collect,activate};
+  return {prepare,attach,mountUpload,picker,preferred,target,remember,labels,legacy,sequence,versions,collect,activate};
 })();
 if(document.body.dataset.member){
   const logout=document.getElementById('logout');
