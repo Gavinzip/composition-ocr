@@ -50,7 +50,7 @@ window.Lesson = (() => {
         cell.append(ink);
         if(mark && c===cells.get(mark.cell_ids[0]) && c.text===mark.quote){
           cell.className='proof';
-          cell.insertAdjacentHTML('beforeend','<svg viewBox="0 0 40 40"><path pathLength="1" d="M6 4Q17 21 35 37 M34 3Q20 24 5 35"/></svg><em>刪</em>');
+          cell.insertAdjacentHTML('beforeend','<svg viewBox="0 0 40 40"><path pathLength="1" d="M16 3V37 M24 3V37"/></svg>');
         }
         if(question && c===anchor){
           const note=document.createElement('em');
