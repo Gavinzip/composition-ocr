@@ -20,7 +20,8 @@ def home(request:Request):
         page=page.replace('</nav>',f'<button type="button" id="logout">{label}</button></nav>',1)
         if getattr(request.app.state,'demo_only',False):
             from app.cloud_page import workbench
-            page = workbench(page)
+            from app.delivery import optimize
+            page = optimize(workbench(page), request.state.member_name == "demo")
             if personal_plan:
                 page=page.replace('使用平台額度','使用個人 ChatGPT 訂閱')
         return HTMLResponse(page)

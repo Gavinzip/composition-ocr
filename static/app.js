@@ -218,7 +218,7 @@ async function activate(i, internal=false) {
   $('workspace').setAttribute('aria-busy','true');
   let images;
   try {
-    images = await Promise.all([
+    images = d.savedExample && !d.result.normalized ? [null,null] : await Promise.all([
       loadImage(d.result?.original || d.preview),
       d.result ? loadImage(d.result.normalized) : null
     ]);
@@ -239,6 +239,7 @@ async function activate(i, internal=false) {
   }
   active=i; selected=d.proofCell||d.initialCell||null; picking=false; picked=[]; tabs(); $('workspace').hidden=false; $('empty').hidden=true;
   if (!internal && d.savedExample && location.hash.startsWith('#example/')) history.replaceState(history.state,'','#example/'+d.savedExample);
+  if(!source)$('original').width=0;
   originalImage = source;
   normalizedImage = normalized;
   $('template').value=d.templateChosen===false?'':d.templateId; $('title-column').value=d.titleColumn; $('title-column').max=templates.find(t=>t.id===d.templateId)?.columns||24;
@@ -512,8 +513,26 @@ $('grid').addEventListener('keydown', event => {
   if (!next) return;
   Notebook.locate(next.cell_id);
 });
+// Only the selected cell needs the original pixels. Ignore late replies after navigation.
+async function loadInk(doc){
+  await Lesson.hydrate(doc);
+  const image=await loadImage(doc.result.normalized);
+  if(doc===current()){
+    originalImage=normalizedImage=image;
+    drawOriginal();
+    showSelected();
+  }
+  return image;
+}
+const inkRequests=new WeakMap();
+function requestInk(doc){
+  if(!inkRequests.has(doc))inkRequests.set(doc,loadInk(doc).finally(()=>inkRequests.delete(doc)));
+  return inkRequests.get(doc);
+}
 function showSelected() {
   const cell=current()?.result?.cells.find(c=>c.cell_id===selected);
+  if(cell && current()?.savedExample && !normalizedImage)
+    requestInk(current()).catch(()=>status('無法讀取筆跡，請重新點選。',true));
   const crop = $('crop');
   crop.hidden = !cell || !normalizedImage;
   const ctx = crop.getContext('2d');
@@ -837,7 +856,12 @@ async function readDocumentPages(file){
   const form=new FormData();form.append('file',file);
   const response=await OCRJob.request('/api/pages',{method:'POST',body:form});const data=await response.json();
   if(!response.ok)throw Error(data.detail||'拆頁失敗');
-  const pages=data.pages.map(p => {
+  const pages=documentPageFiles(data);
+  OriginalFile.bind(file,pages);
+  return pages;
+}
+function documentPageFiles(data){
+  return data.pages.map(p => {
     const prefix = 'data:image/jpeg;base64,';
     if (!p.image.startsWith(prefix)) throw Error('拆頁影像格式錯誤。');
     const bytes = Uint8Array.from(atob(p.image.slice(prefix.length)), ch => ch.charCodeAt(0));
@@ -847,8 +871,6 @@ async function readDocumentPages(file){
       source: {filename:data.filename, page:p.page, total_pages:p.total_pages}
     };
   });
-  OriginalFile.bind(file,pages);
-  return pages;
 }
 async function loadMultipageSample(sampleId){
   if(busy)return;
@@ -883,8 +905,11 @@ function download(name,contents,type){const url=URL.createObjectURL(new Blob([co
 function filename(ext){const d=current();return (d.source?d.source.filename.slice(0,150)+`_第${String(d.source.page).padStart(3,'0')}頁`:d.name.replace(/\.[^.]+$/,''))+'_核對.'+ext;}
 function textContent(doc=current()){const result=doc.result,t=result.template;const lines=[];for(let c=t.columns-1;c>=0;c--){const line=result.cells.filter(x=>x.column===c).sort((a,b)=>a.row-b.row).map(x=>x.excluded?'':x.text||'　').join('');lines.push(line);}let para='',out=[];for(const line of lines){if(!line.trim()){if(para){out.push(para);para='';}continue;}if(line.startsWith('　')&&para){out.push(para);para='';}para+=line.replace(/　+$/,'');}if(para)out.push(para);return out.join('\n\n');}
 $('txt').onclick=()=>download(filename('txt'),textContent(),'text/plain;charset=utf-8');
-$('json').onclick = () => {
+$('json').onclick = async () => {
   const doc = current();
+  try {if(doc.savedExample)await Lesson.hydrate(doc);}
+  catch {status('無法取得原稿影像，請重新儲存。',true);return;}
+  if(doc!==current())return;
   const record = EssayBook.pageRecord(doc);
   download(filename('json'), JSON.stringify(record, null, 2), 'application/json');
 };
@@ -928,7 +953,7 @@ $('import').onchange = async event => {
 };
 
 async function recordDocument(data,file) {
-    validateRecord(data);
+    validateRecord(data,!file && !!startupData?.catalog);
     const essayOptions = readOptions(data);
     if (data.essay_markup) data.essay_markup = AdvicePolicy.interpret(data.essay_markup);
     let notice = '';
@@ -988,11 +1013,15 @@ async function loadRecord(file, exampleId, present = OCRHome.showResults) {
     setBusy(false);
   }
 }
-function validateRecord(data){const t=templates.find(t=>t.id===data.template?.id);if(data.schema_version!==2||!t||data.cells?.length!==t.columns*t.rows)throw new Error('核對紀錄格式或格數不符');if(data.template.columns!==t.columns||data.template.rows!==t.rows||data.template.width!==t.width||data.template.height!==t.height)throw new Error('模板尺寸不符');const ids=new Set();for(const c of data.cells){if(!Number.isInteger(c.column)||c.column<0||c.column>=t.columns||!Number.isInteger(c.row)||c.row<0||c.row>=t.rows||c.cell_id!==`c${String(c.column).padStart(2,'0')}_r${String(c.row).padStart(2,'0')}`||ids.has(c.cell_id)||typeof c.text!=='string'||(c.manual_edited!=null&&typeof c.manual_edited!=='boolean')||(c.reference_text!=null&&typeof c.reference_text!=='string')||!Array.isArray(c.bbox)||c.bbox.length!==4||c.bbox.some(v=>!Number.isFinite(v)))throw new Error('格位資料格式不符');ids.add(c.cell_id);}const source=data.source;if(source!=null&&(typeof source!=='object'||Array.isArray(source)||typeof source.filename!=='string'||!source.filename||source.filename.length>200||!Number.isInteger(source.page)||!Number.isInteger(source.total_pages)||source.page<1||source.page>source.total_pages||source.total_pages>50))throw new Error('來源檔名或頁碼格式不符');const info=data.metadata;if(info!=null&&(typeof info!=='object'||Array.isArray(info)||typeof info.title!=='string'||info.title.length>120||typeof info.seat_number!=='string'||info.seat_number.length>8||!['grid','manual','sample'].includes(info.title_source)))throw new Error('標題或座號資料格式不符');for(const c of data.cells){c.role=data.template.excluded_columns?.includes(c.column)?'title':'body';if(c.role==='title')c.excluded=true;}if(!/^data:image\/(jpeg|png|webp);base64,/.test(data.original)||!/^data:image\/(jpeg|png|webp);base64,/.test(data.normalized))throw new Error('缺少有效原稿影像');}
+function validateRecord(data,deferred=false){const t=templates.find(t=>t.id===data.template?.id);if(data.schema_version!==2||!t||data.cells?.length!==t.columns*t.rows)throw new Error('核對紀錄格式或格數不符');if(data.template.columns!==t.columns||data.template.rows!==t.rows||data.template.width!==t.width||data.template.height!==t.height)throw new Error('模板尺寸不符');const ids=new Set();for(const c of data.cells){if(!Number.isInteger(c.column)||c.column<0||c.column>=t.columns||!Number.isInteger(c.row)||c.row<0||c.row>=t.rows||c.cell_id!==`c${String(c.column).padStart(2,'0')}_r${String(c.row).padStart(2,'0')}`||ids.has(c.cell_id)||typeof c.text!=='string'||(c.manual_edited!=null&&typeof c.manual_edited!=='boolean')||(c.reference_text!=null&&typeof c.reference_text!=='string')||!Array.isArray(c.bbox)||c.bbox.length!==4||c.bbox.some(v=>!Number.isFinite(v)))throw new Error('格位資料格式不符');ids.add(c.cell_id);}const source=data.source;if(source!=null&&(typeof source!=='object'||Array.isArray(source)||typeof source.filename!=='string'||!source.filename||source.filename.length>200||!Number.isInteger(source.page)||!Number.isInteger(source.total_pages)||source.page<1||source.page>source.total_pages||source.total_pages>50))throw new Error('來源檔名或頁碼格式不符');const info=data.metadata;if(info!=null&&(typeof info!=='object'||Array.isArray(info)||typeof info.title!=='string'||info.title.length>120||typeof info.seat_number!=='string'||info.seat_number.length>8||!['grid','manual','sample'].includes(info.title_source)))throw new Error('標題或座號資料格式不符');for(const c of data.cells){c.role=data.template.excluded_columns?.includes(c.column)?'title':'body';if(c.role==='title')c.excluded=true;}if(deferred && data.original===undefined && data.normalized===undefined)return;if(!/^data:image\/(jpeg|png|webp);base64,/.test(data.original)||!/^data:image\/(jpeg|png|webp);base64,/.test(data.normalized))throw new Error('缺少有效原稿影像');}
+const startupData=JSON.parse($('startup-data')?.textContent || 'null');
 const templatesReady = (async () => {
+  if(startupData)templates=startupData.templates;
+  else {
   const response = await OCRJob.request('/api/templates', { signal: AbortSignal.timeout(8000) });
   if (!response.ok) throw Error('稿紙模板無法載入。');
   templates = await response.json();
+  }
   const placeholder = new Option('正在判斷格數', '');
   placeholder.disabled = true;
   $('template').replaceChildren(placeholder, ...templates.map(template => new Option(template.name, template.id)));
@@ -1003,6 +1032,7 @@ const templatesReady = (async () => {
 });
 
 async function sampleManifest(){
+  if(startupData)return [];
   const response=await OCRJob.request('/api/samples',{cache:'no-store',signal:AbortSignal.timeout(8000)});if(!response.ok)throw Error('範例清單無法載入');
   const samples=await response.json();
   if (!Array.isArray(samples)) throw Error('範例清單格式不符');

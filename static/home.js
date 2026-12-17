@@ -83,6 +83,7 @@
 
   function showPicker() {
     if (working && !processing) return;
+    if(cloud && document.body.dataset.source==='platform')OCRLocal.refresh();
     entry.hidden = false;
     get('library').hidden = true;
     setWorkspace(false);
@@ -507,6 +508,7 @@
           setWorkspace(false);
           entry.hidden=get('library').hidden=true;
           catalog.hidden=false;
+          Lesson.showThumbnails();
           updateExampleLinks();
           const {catalogFocus,catalogY}=history.state || {};
           const previous=catalogFocus && Array.from(catalog.querySelectorAll('a')).find(link=>

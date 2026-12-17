@@ -31,6 +31,8 @@ def authorize(request: Request):
 
 app.include_router(luna.router, dependencies=[Depends(authorize)])
 app.post('/api/pages', dependencies=[Depends(authorize)])(document_pages)
+from app.delivery import asset
+app.get('/static/bundle/{name}')(asset)
 app.mount('/static', StaticFiles(directory=site_pages.ROOT / 'static'), name='static')
 
 
@@ -65,6 +67,15 @@ def drive_sample(key: str, request: Request):
     folder = site_pages.ROOT / 'app' / 'drive_grids'
     if key == 'index':
         return FileResponse(folder / 'index.json', media_type='application/json')
+    import re
+    if re.fullmatch(r'[0-9]{2}-(read|scans|pdf|pages)', key):
+        if not key.endswith('-read'):
+            from app.delivery import original_part
+            return original_part(*key.split('-'))
+        path = folder / (key + '.json.gz')
+        if not path.is_file():
+            raise HTTPException(404)
+        return FileResponse(path, media_type='application/json', headers={'Content-Encoding':'gzip'})
     if len(key) != 2 or not key.isascii() or not key.isdigit():
         raise HTTPException(404)
     path = folder / (key + '.json.gz')

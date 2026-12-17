@@ -214,11 +214,15 @@
   const saveMenu=FolioControls.menu(get('save-book'),saveList,{
     focusOnOpen:()=>saveList.querySelector('button'),
   });
-  saveList.addEventListener('click',event=>{
+  saveList.addEventListener('click',async event=>{
     const kind=event.target.closest('button')?.dataset.kind;
     saveMenu.close(!!kind);
     if(kind && !busy){
-      try {EssayBook.save(kind);}
+      try {
+        const doc=current();
+        if(doc?.savedExample && !['txt','html'].includes(kind))await Lesson.hydrate(doc);
+        if(current()===doc)EssayBook.save(kind);
+      }
       catch(error){status(error.message,true);}
     }
   });
@@ -281,12 +285,18 @@
   }
   function context(id,entry){
     const cell=selectedCell();
-    if(!cell || !normalizedImage)return;
+    if(!cell)return;
     const [x,y,r,b]=cell.bbox;
     const canvas=info.querySelector('canvas');
     const c=canvas.getContext('2d');
     c.clearRect(0,0,96,96);
-    c.drawImage(normalizedImage,x,y,r-x,b-y,0,0,96,96);
+    if(normalizedImage)c.drawImage(normalizedImage,x,y,r-x,b-y,0,0,96,96);
+    else if(current()?.savedExample){
+      const owner=current();
+      requestInk(owner).then(image=>{
+        if(current()===owner && selected===id)c.drawImage(image,x,y,r-x,b-y,0,0,96,96);
+      }).catch(()=>status('無法讀取原稿筆跡。',true));
+    }
     const verify=OCRReview.unreadable(cell);
     const label=verify ? '待辨識' : entry?.label || '原字';
     const quote=entry?.item?.quote || cell.text;
