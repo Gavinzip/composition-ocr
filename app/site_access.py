@@ -45,6 +45,8 @@ async def gate(request, call_next):
                 return JSONResponse({'detail': exc.detail}, status_code=exc.status_code, headers={'Cache-Control': 'no-store'})
             return RedirectResponse('/admin', status_code=303, headers={'Cache-Control': 'no-store'})
     response = await call_next(request)
-    if enabled() or members:
+    if demo and path.startswith('/static/bundle/') and response.status_code == 200:
+        response.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
+    elif enabled() or members:
         response.headers['Cache-Control'] = 'no-store'
     return response

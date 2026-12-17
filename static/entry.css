@@ -780,3 +780,9 @@ body:has(.folio-header) #workspace .folio-bar {
 }
 
 .paper-column {display:contents}
+
+/* Keep the first action fully visible on short landscape screens. */
+@media (min-width:760px) and (max-height:480px) {
+  #welcome {padding-top:14px}
+  .intro-copy p {margin:12px 0 16px}
+}

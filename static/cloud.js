@@ -31,10 +31,10 @@
     return {...data, revision:data.source};
   }
   function refresh(){settings().catch(error=>{usage.textContent=error.message;});}
-  window.OCRLocal={request,settings,review:async()=>{
+  window.OCRLocal={request,settings,refresh,review:async()=>{
     const data=await settings();
     if(data.remaining<2)throw Error("批改需要 2 次額度。");
     return data.revision;
   }};
-  refresh();
+  if(source==='subscription')refresh();
 })();

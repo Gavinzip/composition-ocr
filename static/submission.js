@@ -189,6 +189,14 @@ window.OriginalFile = (() => {
     // only when rectification reproduces exactly the same pixels. No OCR request.
     async function polygons(doc,image){
       const result=doc.result;
+      if(doc.savedExample && result.pdfGrid && image instanceof Blob){
+        const {digest,polygons}=result.pdfGrid;
+        if(!geometry.has(result))geometry.set(result,fileSHA256(image).then(hash=>{
+          if(hash!==digest || polygons.length!==result.cells.length)throw Error('頁面與格線版本不符');
+          return result.cells.map((c,i)=>({cell_id:c.cell_id,original_polygon:polygons[i]}));
+        }));
+        return geometry.get(result);
+      }
       if(!(image instanceof Blob) || result.original!==result.normalized)return result.cells;
       if(!geometry.has(result)){
         const form=new FormData();
@@ -431,7 +439,7 @@ window.OriginalFile = (() => {
       const target=['manuscript-view','examples','welcome','select-work'].map(id=>document.getElementById(id))
         .find(node=>node?.getClientRects().length);
       if(!target) return;
-      const key=book.file || book.images[0];
+      const key=book.loadFile || book.file || book.images[0];
       if(host===target && bookKey===key) {
         if(closing){
           closing=false;
@@ -451,7 +459,7 @@ window.OriginalFile = (() => {
       bookNumbers=book.numbers;
       const id=++run;
       release();
-      const file=book.file;
+      let file=book.file;
       panel.setAttribute('aria-label',file?'原檔對照':'紀錄頁圖');
       title.textContent='原稿';
       download.hidden=!file;
@@ -485,6 +493,15 @@ window.OriginalFile = (() => {
         spread.scrollIntoView({block:'start',behavior:'instant'});
       }
       try{
+        if(book.loadFile && !file){
+          const [pdf,rasters]=await Promise.all([book.loadFile(),book.loadPages()]);
+          file=pdf;
+          book.images=rasters.map(p=>p.file);
+          if(id!==run || panel.hidden)return;
+          book.file=file;
+          panel.setAttribute('aria-label','原檔對照');
+          download.href=address(file);download.download=file.name;download.hidden=false;
+        }
         if(!book.images) {
           const pages=await readDocumentPages(file);
           book.images=pages.map(p=>p.file);
@@ -497,7 +514,7 @@ window.OriginalFile = (() => {
           highlight(current(),selected);
         }
       }catch{
-        if(id===run)note.textContent='原稿無法預覽，請下載原檔查看。';
+        if(id===run)note.textContent=file?'原稿無法預覽，請下載原檔查看。':'原稿載入失敗，請關閉後重試。';
       }
     }
     return {open,close,highlight,refreshMarks,get reading(){return host===paper && !closing;},get key(){return bookKey;}};
@@ -524,7 +541,7 @@ window.OriginalFile = (() => {
     }
     const book=source(doc);
     if(viewer?.reading){
-      if(viewer.key!==(book?.file || book?.images?.[0])) close();
+      if(viewer.key!==(book?.loadFile || book?.file || book?.images?.[0])) close();
       else viewer.refreshMarks();
     }
     btn.hidden=!book;

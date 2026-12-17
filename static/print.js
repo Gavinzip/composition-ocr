@@ -124,6 +124,7 @@ if (typeof window !== 'undefined') window.EssayBook = (() => {
     const original=window.Lesson?.originalFor(list[0].result);
     if (original && list.every(d=>window.Lesson.originalFor(d.result)===original)) {
       book.file=original.file;
+      if(original.loadFile)Object.assign(book,{loadFile:original.loadFile,loadPages:original.loadPages});
       delete book.images;
       delete book.numbers;
     }
