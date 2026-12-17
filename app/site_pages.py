@@ -33,3 +33,14 @@ def health():
 @router.get('/api/templates')
 def templates():
     return [json.loads(p.read_text(encoding='utf-8')) for p in sorted((ROOT/'sheet_templates').glob('*.json'))]
+
+
+def level_pack(key):
+    from fastapi import HTTPException
+    if len(key) != 2 or not key.isascii() or not key.isdigit():
+        raise HTTPException(404)
+    path = ROOT / 'app' / 'drive_grids' / f'{key}-levels.json.gz'
+    if not path.is_file():
+        raise HTTPException(404)
+    return FileResponse(path, media_type='application/json',
+                        headers={'Content-Encoding':'gzip','Cache-Control':'private, no-store'})

@@ -343,6 +343,17 @@
   };
 
   function chooseLevel(level){
+    const doc=current();
+    if(!doc || busy || doc.revisionRunning)return;
+    const pages=OriginalFile.siblings(doc);
+    const saved=Grades.versions(pages).get(level);
+    if(saved && doc.savedExample){
+      Grades.activate(pages,saved);
+      Grades.remember(level);
+      render();
+      byId('result-grade').focus({preventScroll:true});
+      return;
+    }
     byId('review-options').click();
     if(!dialog.open) return;
     opener=byId('result-grade');

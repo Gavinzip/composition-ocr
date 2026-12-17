@@ -68,7 +68,9 @@ def create_site(port, settings, *, preview=False, reducto_config=None):
         if headers.getlist('sec-fetch-site') != ['same-origin'] or scope['query_string']:
             return False
         if method == 'GET':
-            if path not in READ and not re.fullmatch(r'/api/ocr-jobs/[0-9a-f]{32}', path):
+            if not preview and re.fullmatch(r'/api/drive/[0-9]{2}-levels', path):
+                pass
+            elif path not in READ and not re.fullmatch(r'/api/ocr-jobs/[0-9a-f]{32}', path):
                 return False
         else:
             if not ((method == 'POST' and path in WRITE) or (method == 'PUT' and path == '/api/local/settings')):
@@ -139,6 +141,12 @@ def create_site(port, settings, *, preview=False, reducto_config=None):
 
     if not preview:
         site.include_router(luna_router)
+        page = page.replace('<body ', '<body data-level-packs="true" ')
+
+        @site.get('/api/drive/{key}-levels')
+        def sample_levels(key: str):
+            from app.site_pages import level_pack
+            return level_pack(key)
 
         @site.get('/api/local/market-example')
         def saved_example():

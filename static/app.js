@@ -967,6 +967,10 @@ async function loadRecord(file, exampleId, present = OCRHome.showResults) {
       }
       if (file || books.length>1) for (const book of books) EssayBook.bind(book);
       if (books.length>1) for (const doc of books.flat()) doc.modelVersions=books;
+      if (!file && archive.levels) {
+        const editions=[archive,...versions];
+        books.forEach((book,i)=>Grades.attach(book,editions[i].levels));
+      }
       notice = loaded[index].notice;
       const start = docs.length;
       const incoming=books.flat();

@@ -141,6 +141,10 @@
         modelMenu.close(true);
         if (target!==visible) {
           try {
+            if(target.savedExample){
+              const matching=Grades.versions(version).get(Grades.target(visible));
+              if(matching)Grades.activate(version,matching);
+            }
             await activate(docs.indexOf(target));
             if (current()===target) jumpToPage();
           } catch(error){status(error.message,true);}
@@ -402,9 +406,6 @@
     paper.classList.toggle('magnified',zoom);
     sizePage({doc,grid,scroll,entries},width,zoom);
     for (const sheet of others) sizePage(sheet,width,zoom);
-    // Use the narrowest margin across the whole essay, including continuation pages.
-    const widest=Math.max(...sheets().map(sheet=>parseFloat(sheet.scroll.style.width)));
-    priority.classList.toggle('in-margin',!paper.closest('.compare-spread') && width-widest>=288);
 
   }
 
@@ -425,7 +426,13 @@
     for (const button of grid.querySelectorAll('.cell')) button.classList.toggle('has-margin',lanes.has(+button.style.gridColumn-1));
     const fit = Math.min((available-edge*2-2)/units,usableHeight/rows);
     const minSize = Math.max(innerWidth<760 ? 36 : 44,fit*1.52);
-    const tracks = Math.max(1,Math.floor((available-2)/minSize));
+    // Fit complete character + annotation tracks at the right reading edge.
+    const capacity = Math.max(1,Math.floor((available-2)/minSize));
+    let tracks=0;
+    for(let col=columns-1;col>=0;col--){
+      if(tracks && tracks+widths[col]>capacity)break;
+      tracks+=widths[col];
+    }
     const size = zoom ? Math.floor((available-2)/tracks*64)/64 : Math.floor(fit*64)/64;
     grid.style.setProperty('--square',size+'px');
     scroll.style.setProperty('--edge',edge+'px');
@@ -459,7 +466,10 @@
       const cell=column.firstElementChild;
       if(!cell) continue;
       const rect=cell.getBoundingClientRect();
-      const outside=rect.right<=left+0.5 || rect.left>=right-0.5;
+      // A rounded fractional track may expose a sliver of the next
+      // column. Keep it out of the tab order until its centre is visible.
+      const centre=(rect.left+rect.right)/2;
+      const outside=centre<left || centre>right;
       if(column.inert!==outside) column.inert=outside;
       if(!outside) first ??= cell;
     }
