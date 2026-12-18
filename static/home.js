@@ -361,7 +361,7 @@
       groups.some(g=>g.state==='queued') ? '等待處理' : '整理結果';
     get('home-title').textContent = processing ? stage : preparing ? '正在整理稿紙' :
       done ? '批改結果' : '確認稿紙';
-    get('preparation').textContent = preparing ? (cloud ? '正在雲端定位格線，尚未呼叫模型。' : '正在這台電腦上檢查格線，尚未送出。') :
+    get('preparation').textContent = preparing ? (cloud ? '正在檢查稿紙格線，尚未呼叫模型。' : '正在這台電腦上檢查格線，尚未送出。') :
       [processing && groups.length>1 ? '已完成 '+done+' / '+groups.length+' 篇' : done ? done+' 篇完成' : '', ready ? ready+' 篇待批改' : '',failed ? failed+' 篇需要檢查' : '',empty ? empty+' 份空白' : ''].filter(Boolean).join('　');
     for (const id of ['replace-file','remove-file','new-essay']) get(id).disabled = processing || working;
     get('replace-file').hidden = !!done;

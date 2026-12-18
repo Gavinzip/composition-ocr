@@ -29,7 +29,7 @@ async def gate(request, call_next):
     if demo and path in ('/auth/openai','/auth/openai/callback'):
         public = True
     members=accounts.enabled() and not hasattr(request.state,'local_settings')
-    assets=path.startswith('/static/') and path.endswith(('.js','.css'))
+    assets=path.startswith('/static/bundle/') or path.startswith('/static/') and path.endswith(('.js','.css'))
     if members and not public and not assets and path not in ('/account','/static/account.js','/static/account.css') and not path.startswith(('/api/account/', '/api/local/')):
         member=await run_in_threadpool(accounts.identify,request)
         if not member or (demo and member[1]!='demo' and not member[1].startswith('plan_')):

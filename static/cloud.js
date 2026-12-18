@@ -9,7 +9,7 @@
     headers.set('X-Member-ID',document.body.dataset.member);
     const response=await fetch(url,{...options,headers,mode:'same-origin',credentials:'same-origin'});
     if(response.status===401) throw Error('登入已過期，請在新分頁重新登入。');
-    if(['/api/luna/read','/api/luna/annotate'].includes(url)) refresh();
+    if(['/api/luna/read','/api/luna/grid-read','/api/luna/annotate'].includes(url)) refresh();
     return response;
   }
   async function settings(){

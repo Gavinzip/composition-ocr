@@ -137,7 +137,9 @@ window.Lesson = (() => {
       loadFile(){
         return pdf??=read('/api/drive/'+key+'-pdf').then(async data=>{
           if(data.filename!==name || data.sha256!==item.sha256)throw Error('原檔版本不符');
-          return decodeFile(data);
+          const file=await decodeFile(data);
+          if(data.points&&window.EdgeScan)EdgeScan.samples.set(file,data.points);
+          return file;
         }).catch(e=>{pdf=null;throw e;});
       },
       loadScans(){

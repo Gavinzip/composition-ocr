@@ -71,7 +71,15 @@ def drive_sample(key: str, request: Request):
     if re.fullmatch(r'[0-9]{2}-(read|scans|pdf|pages)', key):
         if not key.endswith('-read'):
             from app.delivery import original_part
-            return original_part(*key.split('-'))
+            data = original_part(*key.split('-'))
+            if key.endswith('-pdf'):
+                import gzip, json
+                geometry = folder / (key[:2] + '-geometry.json.gz')
+                if geometry.exists():
+                    cached = json.loads(gzip.decompress(geometry.read_bytes()))
+                    if cached['sha256'] == data['sha256']:
+                        data['points'] = cached['points']
+            return data
         path = folder / (key + '.json.gz')
         if not path.is_file():
             raise HTTPException(404)
@@ -82,3 +90,7 @@ def drive_sample(key: str, request: Request):
     if not path.is_file():
         raise HTTPException(404)
     return FileResponse(path, media_type='application/json', headers={'Content-Encoding':'gzip'})
+
+from app import edge
+app.post('/api/luna/grid-ticket', dependencies=[Depends(authorize)])(edge.ticket)
+app.post('/api/luna/grid-read', dependencies=[Depends(authorize)])(edge.read)
