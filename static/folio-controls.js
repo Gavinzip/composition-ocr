@@ -47,6 +47,9 @@ window.FolioControls = (() => {
     function set(next, restore = false, settled) {
       if (open === next) return;
       if (next) beforeOpen?.();
+      if (next) trigger.closest("#upload-reader")?.querySelectorAll(".control-tray[inert]:not([hidden])").forEach(other=>{
+        if (other!==panel) other.getAnimations().forEach(animation=>animation.finish());
+      });
       open = next;
       trigger.setAttribute('aria-expanded', String(next));
       if (restore) trigger.focus({preventScroll:true});

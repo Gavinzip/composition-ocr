@@ -22,7 +22,10 @@
       document.querySelectorAll('#reader-choice input').forEach(input=>{
         input.disabled=!data.models.includes(models[input.value]);
       });
-      if(!data.models.includes(models.luna))throw Error('個人訂閱無法使用 Luna，未改用平台額度。');
+      document.querySelectorAll('#upload-grader-options [data-grader]').forEach(button=>{
+        button.disabled=!data.models.includes(models[button.dataset.grader]);
+      });
+      if(!data.models.includes(models[Grades.grader]))throw Error('個人訂閱無法使用所選批改模型，未改用平台額度。');
       usage.textContent='個人 ChatGPT 訂閱 · 不扣平台額度';
       return {...data,revision:source};
     }

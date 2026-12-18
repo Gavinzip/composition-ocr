@@ -1,4 +1,4 @@
-"""Personal R-1 Mini reader. Upload and parse exactly once, without forwarding any OpenAI credentials."""
+"""R-1 Mini reader. Upload and parse exactly once, without forwarding any OpenAI credentials."""
 
 import base64
 import os
@@ -16,7 +16,21 @@ from app.services.reducto_alignment import restore
 MODEL = "r-1-mini-latest"
 
 
+# Server-only marker. Never accept a config path or credential from a form.
+CLOUD_CONFIG = object()
+
+
+def cloud_enabled():
+    key = os.environ.get("REDUCTO_API_KEY", "").strip()
+    return bool(key and key.isascii() and key.isprintable() and not any(c.isspace() for c in key))
+
+
 def key_for(config):
+    if config is CLOUD_CONFIG:
+        if not cloud_enabled():
+            raise HTTPException(503, "平台尚未設定 Reducto，未送出。")
+        return os.environ["REDUCTO_API_KEY"].strip()
+
     try:
         if config is None:
             raise ValueError

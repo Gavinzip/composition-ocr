@@ -4,8 +4,11 @@ window.Submission = (() => {
   // USD estimates only. The 16-page OCR sample and the eight-essay split grading
   // example have different billing units. Round only when displaying.
   const perPage = Object.freeze({luna:0.00119820625,terra:0.008586125,sol:0.017172875,reducto:0.002});
-  const perEssay = 0.001183925;
-  function estimate(reader, pages, essays) {
+  // Same token volume as Luna. Terra and Sol use the rate ratios from the OCR benchmark.
+  const reviewRates = Object.freeze({luna:1,terra:10,sol:20});
+  function estimate(reader, pages, essays, grader='luna') {
+    if (!Object.hasOwn(reviewRates,grader)) throw Error('找不到批改費率。');
+    const perEssay=0.001183925*reviewRates[grader];
     if (!Object.hasOwn(perPage,reader)) throw Error('找不到讀圖費率。');
     const rate=perPage[reader];
     return {

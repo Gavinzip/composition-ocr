@@ -21,7 +21,7 @@ class Ticket(BaseModel):
 class Sheet(BaseModel):
     body: str = Field(max_length=3000000)
     ink: dict[str, list[int]]
-    reader: Literal['terra','sol','luna']
+    reader: Literal['terra','sol','luna','reducto']
     options: luna.Options
 
 
@@ -51,7 +51,8 @@ def prepare(sheet):
     if not slots:
         raise HTTPException(422, '未找到正文筆跡。')
     summary = dict(reader=sheet.reader, model=luna.READERS[sheet.reader],
-                   options=sheet.options.model_dump(), ink_rows=sheet.ink,
+                   options=sheet.options.model_dump(), ink_rows={key:[int(row[1:])+1 for _,row in line] for key,line in slots.items()},
+                   columns=template['columns']-len(template['excluded_columns']), rows=template['rows'],
                    ink_count=sum(map(len,slots.values())),
                    model_image=luna.numbered_grid.render(scan, cells, luna.numbered_slots(template)))
     return page, summary
@@ -66,9 +67,10 @@ async def read(request: Request, sheet: Sheet):
     digest = hashlib.sha256(await request.body()).digest()
 
     def recognize():
+        config = luna.reader_config(request, sheet.reader)
         expected = luna.claim_ticket(request, 'read-image-paid')
         page, summary = prepare(sheet)
         with luna.review_slot(request):
             headers = luna.approved_headers(request, expected, digest)
-            return luna.read_image(page, summary, headers)
+            return luna.read_image(page, summary, headers, reducto_config=config)
     return await run_in_threadpool(recognize)
