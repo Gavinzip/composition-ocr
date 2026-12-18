@@ -69,8 +69,10 @@ window.Submission = (() => {
       if(document.body.dataset.instance==='cloud' && file.size>4*1024*1024)
         throw Error('雲端版每個檔案上限 4 MB，請壓縮後再選。');
       state(group,'preparing','正在讀取原稿');
-      const pages=/\.(pdf|tiff?)$/i.test(file.name) ? await readDocumentPages(file) :
-        [{file,source:{filename:file.name,page:1,total_pages:1}}];
+      const local=personal&&window.EdgeScan ? await EdgeScan.split(group,remaining) : {};
+      if(local.overflow)throw Error('每批最多 50 頁，請分批選擇。');
+      const pages=local.pages || (/\.(pdf|tiff?)$/i.test(file.name) ? await readDocumentPages(file) :
+        [{file,source:{filename:file.name,page:1,total_pages:1}}]);
       if (controller.signal.aborted) return;
       if(pages.length>remaining)throw Error('每批最多 50 頁，請分批選擇。');
       group.pages=pages;
@@ -82,7 +84,8 @@ window.Submission = (() => {
         state(group,'preparing','正在定位格線　'+p.source.page+' / '+pages.length);
         if(personal){
           try{
-            p.scope=await Luna.prepare(p.file,options(),controller.signal);
+            if(p.empty)throw Object.assign(Error(),{code:'empty_page'});
+            p.scope??=await Luna.prepare(p.file,options(),controller.signal);
           } catch(error) {
             if(error.code!=='empty_page') throw error;
             p.button.querySelector('small').textContent+=' · 空白';

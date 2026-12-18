@@ -219,7 +219,7 @@
   async function readPage(page, options, revision, single, progress, reader) {
     await pace(progress);
     const scope=page.scope;
-    if(scope.used || scope.level!==options.level || scope.reader!==reader || performance.now()-scope.created>230000){
+    if(!scope.edge && (scope.used || scope.level!==options.level || scope.reader!==reader || performance.now()-scope.created>230000)){
       const next=await prepare(page.file,options,AbortSignal.timeout(45000),reader);
       if(next.model_image!==scope.model_image || JSON.stringify(next.ink_rows)!==JSON.stringify(scope.ink_rows)){
         throw Error('字格已改變，請重新確認稿件。');
@@ -233,7 +233,7 @@
     const stopWatch=target && LunaProgress.watchRequest(elapsed=>progress(0,elapsed));
     scope.used=true;
     try{
-      const data=await post('read',formFor(page.file,options,reader),{
+      const data=scope.edge ? await EdgeScan.read(page,options,reader,post) : await post('read',formFor(page.file,options,reader),{
         'X-Local-Revision':revision,'X-Luna-Ticket':scope.ticket,'X-Luna-Consent':'read-image-paid'
       },AbortSignal.timeout(210000));
       return documentFrom(data,page,options);
