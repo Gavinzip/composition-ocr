@@ -43,3 +43,10 @@ def test_grid_assets_compress_losslessly():
     for name, path in delivery.grid_assets().items():
         assert path.startswith('/static/bundle/')
         assert gzip.decompress(delivery.compressed(name)) == (delivery.ROOT/'static/grid'/name).read_bytes()
+
+
+def test_cloud_allowlist_includes_edge_runtime():
+    entries = (delivery.ROOT/'.vercelignore').read_text().splitlines()
+    for path in ['app/edge.py','static/grid',*('static/grid/'+n for n in delivery.grid_assets())]:
+        assert '!'+path in entries
+        assert (delivery.ROOT/path).exists()

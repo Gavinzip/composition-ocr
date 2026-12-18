@@ -54,3 +54,10 @@ app/examples/
 !app/drive_grids/index.json
 !app/drive_grids/*.json.gz
 !app/delivery.py
+!app/edge.py
+!static/grid
+!static/grid/grid.wasm
+!static/grid/locate.mjs
+!static/grid/pdf.min.mjs
+!static/grid/pdf.worker.min.mjs
+!static/grid/PDFJS-LICENSE
