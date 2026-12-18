@@ -1,12 +1,12 @@
-"""Keep shared reading and scan controls. No personal settings, fixtures or local-only OCR."""
+"""Keep shared reading and scan controls. Keep personal settings local."""
 from pathlib import Path
 
 STATIC = Path(__file__).resolve().parents[1] / 'static'
 
 
-def workbench(page):
+def workbench(page, *, reducto=False):
     page = '\n'.join(line for line in page.splitlines()
-                     if 'href="/admin"' not in line and 'value="reducto"' not in line)
+                     if 'href="/admin"' not in line and (reducto or 'value="reducto"' not in line))
     scan = (STATIC / 'local-dialogs.html').read_text().split('<dialog id="luna-confirm"',1)[1]
     return (page.replace('<body ', '<body data-instance="cloud" ')
             .replace('</head>', '''<link rel="stylesheet" href="/static/local.css">

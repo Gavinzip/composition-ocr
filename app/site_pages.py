@@ -21,7 +21,9 @@ def home(request:Request):
         if getattr(request.app.state,'demo_only',False):
             from app.cloud_page import workbench
             from app.delivery import optimize
-            page = optimize(workbench(page), request.state.member_name == "demo")
+            from app.services.reducto_reader import cloud_enabled
+            demo = request.state.member_name == "demo"
+            page = optimize(workbench(page, reducto=demo and cloud_enabled()), demo)
             if personal_plan:
                 page=page.replace('使用平台額度','使用個人 ChatGPT 訂閱')
         return HTMLResponse(page)

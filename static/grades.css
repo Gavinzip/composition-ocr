@@ -20,3 +20,27 @@ body[data-instance=personal]:not(.workspace-open) .site-header .brand .instance-
   #select-work #upload-reader #price-help {margin:0}
   body[data-instance=personal]:not(.workspace-open) .site-header .brand .instance-label {display:none}
 }
+
+#upload-reader .grade-picker .ocr-model-trigger span{color:var(--muted);font-size:12px;font-weight:500}
+#upload-reader .grade-picker .ocr-model-trigger{gap:8px;min-height:44px}
+#upload-reader .grade-picker:has([aria-expanded=true]){z-index:10}
+#upload-reader #upload-grader-options{width:160px}
+#upload-reader .grade-picker button[aria-current=true]::after{content:'✓';margin-left:auto}
+@media(max-width:600px){
+  #select-work #upload-reader #change-reader span{display:inline}
+  #select-work #upload-reader #change-reader .reader-recommendation{display:none}
+  #select-work #upload-reader #change-reader strong{font-size:0}
+  #select-work #upload-reader #change-reader strong::before{content:attr(data-short);font-size:14px}
+  #select-work #upload-reader .grade-picker .ocr-model-trigger{gap:5px}
+  #select-work #upload-reader {gap:8px 4px}
+  #upload-reader .grade-picker .model-choices.control-tray{right:50%;transform-origin:center top;translate:50% 0}
+  #select-work #upload-reader #change-reader span:first-child,
+  #select-work #upload-reader #upload-grader span{font-size:0}
+  #select-work #upload-reader #change-reader span:first-child::before{content:"辨識";font-size:12px}
+  #select-work #upload-reader #upload-grader span::before{content:"批改";font-size:12px}
+  #select-work #upload-reader #upload-grader-options{right:0;translate:none}
+  #select-work #upload-reader {display:grid;grid-template-columns:auto 44px auto;justify-items:center}
+  #select-work #upload-reader #price-help{width:44px}
+  #select-work #upload-reader .grade-picker:has(#upload-grade){grid-column:1/-1}
+  #select-work #upload-reader .ocr-model-trigger{padding-inline:7px;gap:4px}
+}

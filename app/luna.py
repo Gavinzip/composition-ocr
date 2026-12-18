@@ -23,7 +23,7 @@ from app.services.essay_annotations import ProposedMark, UncertainRange, anchor_
 
 router = APIRouter()
 ticket_lock = Lock()
-# Image readers only. Grading remains a separate text request.
+# Grading shares only the OpenAI entries with the image readers.
 READERS = {
     'luna': openai_response.MODEL,
     'terra': openai_response.GRADER,
@@ -163,6 +163,7 @@ class DraftPage(BaseModel):
 
 
 class TextDraft(DraftPage):
+    grader: Literal['luna','terra','sol'] | None = None
     part: Literal['combined','corrections','coaching'] = 'combined'
     options: Options
     source: Literal['luna_image','reducto_image','typeset_example'] = 'luna_image'
@@ -290,10 +291,18 @@ def prepare_image(data, template_id, corners, options, *, reader=None):
     return page, summary, digest.digest()
 
 
-def run_model(headers, content, instructions, schema, stage, *, reader_model=None):
+def resolve_model(stage, reader_model=None, grader=None):
+    if stage == 'image_read':
+        return reader_model
+    if grader is not None:
+        return READERS[grader]
+    # Preserve the combined review endpoint for older clients.
+    return openai_response.GRADER if stage == 'text_review' else openai_response.MODEL
+
+
+def run_model(headers, content, instructions, schema, stage, *, reader_model=None, grader=None):
     reading = stage == 'image_read'
-    requested = reader_model if reading else (
-        openai_response.MODEL if stage in ('corrections','coaching') else openai_response.GRADER)
+    requested = resolve_model(stage, reader_model, grader)
     if requested not in READERS.values() or requested == reducto_reader.MODEL:
         raise ValueError('不支援的讀圖模型')
     audit = {'provider':'openai', 'model':requested, 'stage':stage,
@@ -403,6 +412,17 @@ def claim_ticket(request, intent):
     return ticket[2]
 
 
+def reader_config(request, reader):
+    if reader != "reducto":
+        return None
+    if hasattr(request.state, "cloud_usage"):
+        if request.state.cloud_usage.source != "platform" or request.state.member_name != "demo":
+            raise HTTPException(403, "個人訂閱不含平台 Reducto 額度，未送出。")
+        reducto_reader.key_for(reducto_reader.CLOUD_CONFIG)
+        return reducto_reader.CLOUD_CONFIG
+    return request.state.reducto_config
+
+
 def approved_headers(request, expected, digest):
     if not secrets.compare_digest(expected, digest):
         raise HTTPException(409,'稿件或要求已變更，未送出。')
@@ -419,8 +439,7 @@ def luna(request: Request, file: UploadFile=File(...), options: str=Form(...),
          reader: Literal['luna','terra','sol','reducto'] | None=Form(None)):
     if not hasattr(request.state,'cloud_usage') and request.state.local_settings is None:
         raise HTTPException(403,'隔離預覽不能送批。')
-    if hasattr(request.state,'cloud_usage') and reader == 'reducto':
-        raise HTTPException(422,'雲端版僅開放 OpenAI 讀圖。')
+    config = reader_config(request, reader)
     sending = request.url.path == '/api/luna/read'
     expected = claim_ticket(request, 'read-image-paid') if sending else None
     try:
@@ -434,7 +453,7 @@ def luna(request: Request, file: UploadFile=File(...), options: str=Form(...),
         return {**summary, 'ticket':issue_ticket(request, digest)}
     with review_slot(request):
         return read_image(page, summary, approved_headers(request, expected, digest),
-                          reducto_config=request.state.reducto_config)
+                          reducto_config=config)
 
 
 def _read_draft_page(draft):
@@ -493,10 +512,10 @@ def page_reviews(chunks, draft, result):
 def review_part(chunks, draft, content, headers):
     part = draft.part
     if part == 'combined':
-        result, audit = run_model(headers, content, REVIEW_RULES+'\n'+PROOFREAD, ManuscriptReview, 'text_review')
+        result, audit = run_model(headers, content, REVIEW_RULES+'\n'+PROOFREAD, ManuscriptReview, 'text_review', grader=draft.grader)
     else:
         rules, schema = (EDIT_RULES, Corrections) if part == 'corrections' else (ADVICE_RULES, Coaching)
-        answer, audit = run_model(headers, content, rules, schema, part)
+        answer, audit = run_model(headers, content, rules, schema, part, grader=draft.grader)
         result = ManuscriptReview.model_validate({**dict(marks=[],suggestions=[],focus=[],idioms=[],improvements=[]),
                                                   **answer.model_dump()})
     reviews = page_reviews(chunks, draft, result)

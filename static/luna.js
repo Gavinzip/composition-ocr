@@ -35,7 +35,7 @@
   }
   async function grade(result, options, revision, rest=[], onWait, previewMarks) {
     const pages=[result,...rest];
-    const draft={...textPage(result),source:result.recognition_source,options,continuations:rest.map(textPage)};
+    const draft={...textPage(result),grader:Grades.grader,source:result.recognition_source,options,continuations:rest.map(textPage)};
     const headers={'Content-Type':'application/json'};
     function verify(reviews){
       if(reviews?.length!==pages.length || pages.some((p,i)=>
@@ -86,7 +86,7 @@
       file:page.file, source, name:source.filename, confirmed:true, templateId:t.id, templateChosen:true,
       titleColumn:t.excluded_columns.length ? t.columns - t.excluded_columns[0] : 0,
       corners:result.corners, essayOptions:options, result, view:'manuscript',
-      revisionRunning:true, revisionStatus:'Luna 正在逐句批改'
+      revisionRunning:true, revisionStatus:readerName(Grades.grader)+' 正在逐句批改'
     };
   }
 

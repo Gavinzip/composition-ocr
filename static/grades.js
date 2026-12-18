@@ -19,22 +19,26 @@ window.Grades=(()=>{
     try {localStorage.setItem(key,value)} catch {}
     upload?.update(value);
   }
-  function picker(id,onSelect){
+  function picker(id,onSelect,items=labels,caption='批改學段'){
+    const model=items!==labels;
+    const values=model?Object.keys(items):choices;
     const node=document.createElement('div');
     node.className='grade-picker glide-picker';
     node.innerHTML='<button type="button" class="ocr-model-trigger tray-trigger" aria-expanded="false"></button><div class="control-tray model-choices" hidden><div class="model-choices-label">批改學段</div></div>';
     const [trigger,list]=node.children;
-    trigger.id=id+'-grade';
+    trigger.id=model?'upload-grader':id+'-grade';
+    list.firstElementChild.textContent=caption;
     list.id=trigger.id+'-options';
     // A non-modal chooser owns focus until a grade is chosen or dismissed.
     trigger.setAttribute('aria-haspopup','dialog');
     list.setAttribute('role','dialog');
-    list.setAttribute('aria-label','批改學段');
+    list.setAttribute('aria-label',caption);
     trigger.setAttribute('aria-controls',list.id);
-    const buttons=choices.map(value=>{
+    const buttons=values.map(value=>{
       const btn=document.createElement('button');
       btn.type='button';
-      btn.textContent=labels[value];
+      btn.textContent=items[value];
+      if(model) btn.dataset.grader=value;
       btn.onclick=()=>{menu.close(true);onSelect(value)};
       list.append(btn);
       return btn;
@@ -53,18 +57,31 @@ window.Grades=(()=>{
       }
     };
     function update(value){
-      trigger.textContent=labels[value];
-      trigger.setAttribute('aria-label','批改學段 '+labels[value]);
-      buttons.forEach((b,i)=>b.setAttribute('aria-current',String(choices[i]===value)));
+      trigger.textContent=items[value];
+      if(model || id==='upload'){
+        const label=document.createElement('span');
+        label.textContent=model?'批改模型':'學段';
+        trigger.prepend(label);
+      }
+      trigger.setAttribute('aria-label',caption+' '+items[value]);
+      buttons.forEach((b,i)=>b.setAttribute('aria-current',String(values[i]===value)));
     }
     return {node,update};
   }
-  let upload;
+  let upload, grader="luna";
   function mountUpload(){
     upload=picker('upload',remember);
     upload.update(preferred());
     const reader=document.getElementById('upload-reader');
-    if(reader) reader.append(upload.node);
+    if(reader){
+      const control=picker('upload',value=>{
+        grader=value;
+        control.update(value);
+        reader.dispatchEvent(new Event('graderchange'));
+      },{luna:'Luna',terra:'Terra',sol:'Sol'},'批改模型');
+      control.update(grader);
+      reader.append(control.node,upload.node);
+    }
     else document.querySelector('#select-work .entry-title').after(upload.node);
   }
   // A version belongs to the whole essay, including order and exact grid ownership.
@@ -153,7 +170,7 @@ window.Grades=(()=>{
     }
     return variants.get(options.level);
   }
-  return {prepare,attach,mountUpload,picker,preferred,target,remember,labels,legacy,sequence,versions,collect,activate};
+  return {prepare,attach,get grader(){return grader},mountUpload,picker,preferred,target,remember,labels,legacy,sequence,versions,collect,activate};
 })();
 if(document.body.dataset.member){
   const logout=document.getElementById('logout');

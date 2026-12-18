@@ -214,7 +214,7 @@
             <button type="button" id="price-trigger" aria-label="比較每千篇費用" aria-expanded="false" aria-controls="price-comparison">!</button>
             <div id="price-comparison" hidden>
               <table aria-label="每千篇讀圖與批改估價"><thead><tr><th>讀圖模型</th><th>每千篇（美元）</th></tr></thead><tbody></tbody></table>
-              <div>每篇以一頁估算，含 Luna 兩次文字批改。</div>
+              <div id="price-basis"></div>
               <div id="price-current"></div>
             </div>
           </div></div>`);
@@ -256,6 +256,7 @@
     const summary=document.createElement('div');
     summary.className='reader-summary glide-picker';
     summary.id='upload-reader';
+    summary.addEventListener('graderchange',()=>updateSubmit());
     summary.innerHTML='<button type="button" id="change-reader" class="ocr-model-trigger tray-trigger" aria-expanded="false" aria-controls="upload-reader-options"><span>辨識模型</span><strong></strong></button>';
     summary.append(help);
     if(document.body.dataset.source==='subscription')help.hidden=true;
@@ -270,7 +271,7 @@
     choices.hidden=false;
     const highlight=FolioControls.highlight(choices,'label','label:has(input:checked)');
     const uploadMenu=FolioControls.menu(toggle,panelBox,{
-      inside:summary,
+      inside:toggle,
       focusOnOpen:()=>{
         highlight.place(undefined,false);
         return choices.querySelector('input:checked');
@@ -294,7 +295,8 @@
     same.onclick=()=>{
       const reader=EssayBook.reader(current()?.result);
       const value={'gpt-6-luna':'luna','gpt-6.1-terra':'terra','gpt-6.2-sol':'sol','Reducto Mini':'reducto'}[reader];
-      if(value) choices.querySelector('[value='+value+']').checked=true;
+      const choice=value && choices.querySelector('[value='+value+']');
+      if(choice && !choice.disabled) choice.checked=true;
       updateSubmit();
       get('begin').click();
     };
@@ -319,15 +321,20 @@
       const picker=get('change-reader');
       const selectedLabel=picker.querySelector('strong');
       selectedLabel.textContent=label;
+      selectedLabel.dataset.short=Luna.readerName(reader);
       Luna.markRecommended(selectedLabel,Luna.readerName(reader));
       picker.disabled=preparing || working || processing;
-      const cost = Submission.estimate(reader,pages,ready.length);
+      get('upload-grader').disabled=picker.disabled;
+      const grader=Luna.readerName(Grades.grader);
+      const cost = Submission.estimate(reader,pages,ready.length,Grades.grader);
+      get('price-basis').textContent='每篇一頁，含 '+grader+' 兩次批改，依相同文字用量估算。';
       const count = ready.length+' 篇共 '+pages+' 頁'+(skipped ? '（略過 '+skipped+' 份）' : '');
       get('price-current').textContent = ready.length ? '本次 '+count+'，約 US$'+cost.total : '';
       for (const row of get('price-comparison').querySelectorAll('tbody tr')) {
+        row.cells[1].textContent='$'+Submission.estimate(row.dataset.reader,1,1,Grades.grader).perThousand;
         row.classList.toggle('chosen',row.dataset.reader === reader);
       }
-      get('send-note').textContent = count+' · '+(reader==='reducto'?'Reducto 讀圖，':'')+'Luna Low 訂正與寫作建議';
+      get('send-note').textContent = count+' · '+(reader==='reducto'?'Reducto 讀圖，':'')+grader+' Low 訂正與寫作建議';
       get('local-only').hidden = cloud || submit.disabled;
       get('local-only').disabled = cloud || submit.disabled;
     }

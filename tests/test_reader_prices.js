@@ -19,3 +19,9 @@ test('grade once per essay, never once per page, and round only the total',()=>{
   assert.equal(estimate('terra',16,8).total,'0.14685');
   assert.equal(estimate('luna',0,0).total,'0.00000');
 });
+
+test('grading cost follows the chosen text model independently of OCR',()=>{
+  assert.equal(estimate('reducto',1,1,'terra').perThousand,'13.84');
+  assert.equal(estimate('reducto',1,1,'sol').perThousand,'25.68');
+  assert.throws(()=>estimate('terra',1,1,'reducto'));
+});
