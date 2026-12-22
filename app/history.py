@@ -78,7 +78,7 @@ class Page(BaseModel):
                         continue
                     if field == 'needs_review' and isinstance(item,bool):
                         continue
-                    if field not in {'quote','kind','replacement','reason','evidence','note','term','example',
+                    if field not in {'quote','kind','replacement','reason','evidence','note','term','example','rewrite',
                                      'meaning','location','category','basis','suggestion',
                                      'interpretation','anchor_reason'} or not isinstance(item,str):
                         raise ValueError('invalid annotation')

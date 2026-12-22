@@ -29,7 +29,17 @@ test('all editions retain displayed text and anchored notes, excluding original 
         const notes=({result})=>notesFor(result.essay_markup,EssaySource.manuscript(result),EssaySource.markCells)
           .map(n=>[n.type,n.ids,n.change,n.reason]);
         assert.deepEqual(copy.map(notes),pages.map(notes));
+        assert(reviews.some(r=>r.idioms.length),filename);
         for(const [i,p] of pages.entries()){
+          const idioms=reviews[i].idioms;
+          const visible=notes(copy[i]).filter(([kind])=>kind==='idiom');
+          assert.equal(visible.length,idioms.length,filename+' '+readings[i].audit.model+' page '+i);
+          for(const {quote,term,rewrite,meaning,location} of idioms){
+            assert(quote && meaning && location && /[。！]$/.test(rewrite));
+            assert.equal(rewrite.split(term).length,2);
+            assert(!reviews.some(r=>r.original_text.includes(term)));
+            assert(visible.some(([,ids,change,reason])=>ids.length && change===term && reason.includes(rewrite)));
+          }
           for(const kind of ['focus','improvements']){
             const labels=d=>(d.result.essay_markup[kind] || []).map(m=>m.interpretation);
             assert.deepEqual(labels(copy[i]),labels(p));

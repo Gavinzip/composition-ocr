@@ -109,7 +109,7 @@
       const detail = detailFor(item,type,tone);
       const change = detail?.short || text;
       if (!change) return;
-      const reason = type==='idiom' ? [item.meaning, item.example && (item.example.startsWith('【自編例句】') ? item.example : '例句「'+item.example+'」'),
+      const reason = type==='idiom' ? [item.rewrite && '改寫「'+item.rewrite+'」', item.meaning, !item.rewrite && item.example && (item.example.startsWith('【自編例句】') ? item.example : '舊例句「'+item.example+'」'),
           item.location, item.legacyPosition && '依舊紀錄的同段引句對照。'].filter(Boolean).join('\n') :
         [type==='wording' && tone==='correction' && '可改成「'+item.replacement+'」', item.basis,item.reason,detail?.next].filter(Boolean).join('\n');
       const label = tone==='correction' ? '訂正' : ({idiom:'成語建議',wording:'用詞建議'})[type] || '可補細節';
@@ -120,7 +120,7 @@
       const located = idiomAt(item,review,source);
       if (located) add(located,'idiom');
       else if (!textReview && item.term && !source.text.includes(item.term))
-        page.push([item.needs_review && '待核對',item.location,item.term,item.meaning,item.example].filter(Boolean).join('　'));
+        page.push([item.needs_review && '待核對',item.location,item.term,item.meaning,item.rewrite || item.example].filter(Boolean).join('　'));
     }
     for (const m of review.comments || []) add(m,'comment');
     if (!textReview && !review.comments?.length) page.push(...review.suggestions.filter(s=>typeof s==='string' && s.trim()));

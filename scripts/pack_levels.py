@@ -3,6 +3,8 @@ import gzip
 import json
 from pathlib import Path
 
+from scripts.drive_idioms import curate
+
 LEVELS = ("primary34","primary56","middle","high")
 OUT = Path(__file__).resolve().parents[1]/"app"/"drive_grids"
 
@@ -40,6 +42,8 @@ def pack(item, runs, *, partial=False):
                         and edit["level"] == review["level"] == level):
                     raise ValueError("review does not belong to this page")
                 review.update(marks=edit["marks"], discarded=edit["discarded"])
+            if not any(r.get("missing_coaching") for r in reviews):
+                curate(key, reviews)
             levels[level] = reviews
         versions.append(dict(readings=readings, levels=levels))
     if len(versions)!=4 or len({v["readings"][0]["audit"]["model"] for v in versions}) != 4:
