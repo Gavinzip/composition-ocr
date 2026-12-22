@@ -25,6 +25,7 @@ window.Submission = (() => {
     tile.querySelector('button').onclick=remove;
     list.append(tile);
     const group={file,tile,pages:[],docs:[],controller:new AbortController()};
+    if(list.classList.contains('example-shelf'))group.card=BatchShelf.mount(group,inspect);
     state(group,'waiting','等待處理');
     return group;
   }
@@ -32,7 +33,9 @@ window.Submission = (() => {
     group.state=key;
     group.tile.dataset.state=key;
     group.tile.querySelector('p').textContent=message;
-    group.tile.querySelector('.file-line button').hidden=['reading','grading','done','queued','partial'].includes(key);
+    if(key==='queued')group.submitted=true;
+    group.tile.querySelector('.file-line button').hidden=group.submitted || ['reading','grading','done','partial'].includes(key);
+    group.card?.update(key);
     if (key !== 'preparing' && key !== 'reading') activePage(group);
   }
   function activePage(group,page) {
@@ -47,9 +50,12 @@ window.Submission = (() => {
     group.pages.forEach(p=>{if(p.url)URL.revokeObjectURL(p.url);});
     group.tile.remove();
   }
-  function inspect(group,page) {
-    if(page.doc) return openDoc(page.doc);
-    return OriginalFile.open(OriginalFile.source(page),page.source.page,group.pages,page.button);
+  function inspect(group,page,button=page.button) {
+    if(page.doc) {
+      if(group.card)OCRHome.rememberBatch(button);
+      return openDoc(page.doc);
+    }
+    return OriginalFile.open(OriginalFile.source(page),page.source.page,group.pages,button);
   }
   async function openDoc(doc){
     await activate(docs.indexOf(doc),true);
@@ -59,12 +65,16 @@ window.Submission = (() => {
     page.url=URL.createObjectURL(page.file);
     const button=page.button=document.createElement('button');
     button.type='button';
-    button.innerHTML='<figure><img alt=""><i></i></figure><small></small>';
-    button.querySelector('img').src=page.url;
+    if(group.card)button.innerHTML='<small></small>';
+    else {
+      button.innerHTML='<figure><img alt=""><i></i></figure><small></small>';
+      button.querySelector('img').src=page.url;
+    }
     button.setAttribute('aria-label',page.source.filename+'，開啟第 '+page.source.page+' 頁');
     button.querySelector('small').textContent='第 '+page.source.page+' 頁';
     button.onclick=()=>inspect(group,page);
-    group.tile.querySelector('.page-stack').append(button);
+    if(group.card)group.card.add(page);
+    else group.tile.querySelector('.page-stack').append(button);
   }
   async function prepare(group,personal,remaining) {
     const {file,controller}=group;
@@ -91,7 +101,8 @@ window.Submission = (() => {
             p.scope??=await Luna.prepare(p.file,options(),controller.signal);
           } catch(error) {
             if(error.code!=='empty_page') throw error;
-            p.button.querySelector('small').textContent+=' · 空白';
+            const label=p.button.querySelector('small');
+            label.textContent=group.card ? '空白頁' : label.textContent+' · 空白';
             p.button.setAttribute('aria-label',p.button.getAttribute('aria-label')+'，空白頁不送出');
             p.button.classList.add('empty-page');
             continue;
@@ -100,7 +111,7 @@ window.Submission = (() => {
         active++;
       }
       if(!active) return state(group,'empty','未見正文筆跡，不送出');
-      state(group,'ready',active+' 頁待批改'+(active<pages.length?'，已略過空白頁':''));
+      state(group,'ready',active+' 頁待批改'+(active<pages.length && !group.card?'，已略過空白頁':''));
     }catch(e){
       if(!controller.signal.aborted)state(group,'error',e.userMessage || e.name==='Error' ? e.message : '無法讀取稿紙，請重新選檔。');
     }

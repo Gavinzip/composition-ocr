@@ -74,9 +74,22 @@ def check(browser, mobile):
     ready([samples[1], samples[4]])
     page.click('#remove-file')
     choose()
+    # The catalogue derives headings from the first continuous span of title cells.
+    titles = page.locator('#drive-batch .batch-list span').all_text_contents()
     checks.first.check()
     accept.click()
     ready(samples)
+    shelf = page.locator('#file-list.example-shelf')
+    assert shelf.locator('.sample-cover span').all_text_contents() == titles
+    assert not shelf.locator('.read-batch-essay:visible').count()
+    assert shelf.locator('.sample-pages').count() == len(samples)
+    assert not shelf.locator('article').evaluate_all('(cards) => cards.some(c => c.scrollWidth > c.clientWidth)')
+    card = shelf.locator('article').first
+    for target in ['.sample-cover', '.sample-pages button:nth-child(2)', '.sample-pages button:last-child']:
+        card.locator(target).click()
+        page.wait_for_selector('#inspect-page img:visible')
+        page.click('#inspect-page [data-close]')
+        page.wait_for_selector('#inspect-page', state='hidden')
     assert not [path for path in requests if path.startswith(('/api/luna/', '/api/history'))]
     assert not errors, errors
     context.close()

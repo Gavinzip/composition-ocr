@@ -11,6 +11,19 @@
   let working = false, files = [], pickingVersion = 0, groups = [], preparing = false, processing = false;
 
   let routePending=false;
+  let batchReturn;
+  const backBatch=get('back-batch');
+  get('mobile-menu').before(backBatch);
+  function rememberBatch(button) {
+    batchReturn={button,top:button.getBoundingClientRect().top};
+  }
+  function returnToBatch() {
+    showPicker();
+    if(!batchReturn?.button.isConnected || entry.hidden)return;
+    const {button,top}=batchReturn;
+    button.focus({preventScroll:true});
+    window.scrollBy({top:button.getBoundingClientRect().top-top,behavior:'instant'});
+  }
   const root=document.documentElement;
   const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
   let exampleTransition, exampleAnimation;
@@ -87,7 +100,7 @@
     entry.hidden = false;
     get('library').hidden = true;
     setWorkspace(false);
-    get('resume-work').hidden = !current();
+    get('resume-work').hidden = !current() || groups.some(g=>g.card && g.docs.includes(current()));
     (files.length ? get('replace-file') : get('start-restore')).focus({preventScroll:true});
     window.scrollTo({top:0,behavior:'instant'});
   }
@@ -181,9 +194,11 @@
       get('upload-error').textContent='';
       trigger.disabled=true;
       try {
-        for(const {file,loadFile} of selected) {
+        for(const {file,loadFile,title} of selected) {
           trigger.textContent='正在讀取 '+file.name+(selected.length>1?'（'+(inputs.length+1)+' / '+selected.length+'）':'');
-          inputs.push(loadFile ? await loadFile() : file);
+          const input=loadFile ? await loadFile() : file;
+          BatchShelf.remember(input,title);
+          inputs.push(input);
           if(version!==pickingVersion || files.length || entry.hidden || working || processing)return;
         }
       } catch {
@@ -360,6 +375,10 @@
 
   function clearFiles() {
     pickingVersion++;
+    batchReturn=null;
+    backBatch.textContent='回到整批';
+    entry.classList.remove('batch-active');
+    get('file-list').classList.remove('example-shelf');
     groups.forEach(Submission.release);
     groups = [];
     files = [];
@@ -381,13 +400,20 @@
     const done = groups.filter(g=>g.state==='done').length;
     const failed = groups.filter(g=>g.state==='error').length;
     const empty = groups.filter(g=>g.state==='empty').length;
+    const batch=groups.some(g=>g.card && g.submitted);
+    const backLabel=batch ? '回到整批 '+done+'/'+groups.length : '回到整批';
+    if(backBatch.textContent!==backLabel)backBatch.textContent=backLabel;
+    entry.classList.toggle('batch-active',batch);
     const stage = groups.some(g=>g.state==='reading') ? '正在辨識原稿' :
       groups.some(g=>g.state==='grading') ? '正在逐句批改' :
       groups.some(g=>g.state==='queued') ? '等待處理' : '整理結果';
-    get('home-title').textContent = processing ? stage : preparing ? '正在整理稿紙' :
-      done ? '批改結果' : '確認稿紙';
-    get('preparation').textContent = preparing ? (cloud ? '正在檢查稿紙格線，尚未呼叫模型。' : '正在這台電腦上檢查格線，尚未送出。') :
-      [processing && groups.length>1 ? '已完成 '+done+' / '+groups.length+' 篇' : done ? done+' 篇完成' : '', ready ? ready+' 篇待批改' : '',failed ? failed+' 篇需要檢查' : '',empty ? empty+' 份空白' : ''].filter(Boolean).join('　');
+    const title=batch ? (processing?'整批批改中':'批改結果') : processing ? stage :
+      preparing ? '正在整理稿紙' : done ? '批改結果' : '確認稿紙';
+    const report=batch ? BatchShelf.summary(done,groups.length,failed,empty) :
+      preparing ? (cloud ? '正在檢查稿紙格線，尚未呼叫模型。' : '正在這台電腦上檢查格線，尚未送出。') :
+      [done ? done+' 篇完成' : '', ready ? ready+' 篇待批改' : '',failed ? failed+' 篇需要檢查' : '',empty ? empty+' 份空白' : ''].filter(Boolean).join('　');
+    if(get('home-title').textContent!==title)get('home-title').textContent=title;
+    if(get('preparation').textContent!==report)get('preparation').textContent=report;
     for (const id of ['replace-file','remove-file','new-essay']) get(id).disabled = processing || working;
     get('replace-file').hidden = !!done;
     get('remove-file').textContent = done ? '上傳新作文' : '移除全部';
@@ -404,6 +430,10 @@
     entry.classList.add('has-files');
     get('empty-picker').hidden = get('library').hidden = true;
     get('selected-files').hidden = false;
+    const shelf=personal && files.length>1;
+    get('file-list').classList.toggle('example-shelf',shelf);
+    if(shelf)get('file-list').before(get('preparation'));
+    else get('file-list').after(get('preparation'));
     groups = files.map(file=>Submission.create(file,get('file-list'), () => {
       if (!working && !processing) setSelection(files.filter(f=>f!==file));
     }));
@@ -460,7 +490,7 @@
     if (groups[0]?.file===copy) groups[0].compareWith=comparison;
   }
 
-  window.OCRHome = {showResults, showPicker, prepareReader, setBusy(value) {
+  window.OCRHome = {showResults, showPicker, rememberBatch, prepareReader, setBusy(value) {
     working = value;
     for(const id of ['start-restore','new-essay','replace-file','remove-file'])get(id).disabled = value;
     if (current()?.imported || current()?.result?.recognition_source === 'typeset_example') {
@@ -495,7 +525,7 @@
   });
   get('remove-file').onclick = () => { clearFiles(); get('start-restore').focus(); };
   get('new-essay').onclick = () => { if(!processing){clearFiles();get('begin').click();} };
-  get('back-batch').onclick = showPicker;
+  backBatch.onclick = returnToBatch;
   async function route(animate=true){
     if (processing || working) {
       routePending=true;

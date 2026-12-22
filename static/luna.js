@@ -226,7 +226,7 @@
       }
       Object.assign(scope,next);
     }
-    const target=single ? null : page.button.querySelector('figure');
+    const target=single ? null : page.cover || page.button.querySelector('figure');
     const image=target?.querySelector('img');
     if(image) image.src=scope.image;
     const stop=target && LunaProgress.scan(target,scope);
@@ -240,7 +240,7 @@
     }finally{
       stopWatch?.();
       stop?.();
-      if (image) image.src=page.url;
+      if (image) image.src=page.cover ? scope.image : page.url;
     }
   }
 
@@ -280,7 +280,7 @@
             };
             const doc=await readPage(page,options,settings.revision,single,progress,reader);
             pending.delete(page);
-            page.button.querySelector('small').textContent+=' · 已辨識';
+            if(!g.card)page.button.querySelector('small').textContent+=' · 已辨識';
             if(single && pending.has(pair[1]) && page===pair[0]){
               stopScan();
               await showScanPage(pair[1],reader);
