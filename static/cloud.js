@@ -9,7 +9,6 @@
     headers.set('X-Member-ID',document.body.dataset.member);
     const response=await fetch(url,{...options,headers,mode:'same-origin',credentials:'same-origin'});
     if(response.status===401) throw Error('登入已過期，請在新分頁重新登入。');
-    if(['/api/luna/read','/api/luna/grid-read','/api/luna/annotate'].includes(url)) refresh();
     return response;
   }
   async function settings(){
@@ -29,14 +28,12 @@
       usage.textContent='個人 ChatGPT 訂閱 · 不扣平台額度';
       return {...data,revision:source};
     }
-    usage.textContent='今日共用額度剩 '+data.remaining+' / '+data.limit+' 次 · 讀圖每頁 1 次，批改每篇每學段 2 次';
-    if(!data.remaining) throw Error('今日平台額度已用完，台北時間午夜重設。');
+    usage.textContent='使用平台額度 · 讀圖每頁 1 次，批改每篇每學段 2 次';
     return {...data, revision:data.source};
   }
   function refresh(){settings().catch(error=>{usage.textContent=error.message;});}
   window.OCRLocal={request,settings,refresh,review:async()=>{
     const data=await settings();
-    if(data.remaining<2)throw Error("批改需要 2 次額度。");
     return data.revision;
   }};
   if(source==='subscription')refresh();

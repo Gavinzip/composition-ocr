@@ -4,8 +4,8 @@ from contextlib import contextmanager
 import json
 import os
 import re
-from threading import BoundedSemaphore, Lock
-from time import monotonic
+from threading import Lock
+from time import monotonic, sleep
 from typing import Literal
 
 import httpx
@@ -20,7 +20,7 @@ from app.services.essay_visual import ManuscriptEvidence, verify_marks
 
 
 router = APIRouter()
-slots = BoundedSemaphore(2)
+active_requests = 0
 attempts_by_client: dict[str, list[float]] = {}
 attempts_lock = Lock()
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
@@ -211,26 +211,54 @@ def provider_config():
         db.close()
 
 
+# Queued clients start their minute clock before image ticket preparation.
+# Bridge small admission-time differences, not a whole additional rate window.
+QUEUE_CLOCK_GRACE = 10.0
+
+
+def admit_or_delay(address, parallel, rpm):
+    global active_requests
+    with attempts_lock:
+        if active_requests >= parallel:
+            raise HTTPException(429, '目前有其他作文正在批改，請稍後再試。')
+        now = monotonic()
+        for key, times in list(attempts_by_client.items()):
+            recent = [stamp for stamp in times if now - stamp < 60]
+            if recent:
+                attempts_by_client[key] = recent
+            else:
+                del attempts_by_client[key]
+        if address not in attempts_by_client and len(attempts_by_client) >= 1024:
+            raise HTTPException(429, '批改請求太頻繁，請稍後再試。')
+        starts = attempts_by_client.setdefault(address, [])
+        if len(starts) >= rpm:
+            return max(0.001, 60 - (now - starts[-rpm]))
+        starts.append(now)
+        active_requests += 1
+        return 0.0
+
+
 @contextmanager
 def review_slot(request):
-    if not slots.acquire(blocking=False):
-        raise HTTPException(429, '目前有其他作文正在批改，請稍後再試。')
+    global active_requests
+    parallel, rpm = 2, 8
+    usage = getattr(request.state, 'cloud_usage', None)
+    queued = bool(usage and usage.job and usage.source == 'platform')
+    if queued:
+        from app import classroom
+        parallel, rpm = classroom.policy(usage)
+    address = request.client.host if request.client else 'unknown'
+    deadline = monotonic() + (QUEUE_CLOCK_GRACE if queued else 0)
+    while (delay := admit_or_delay(address, parallel, rpm)):
+        if monotonic() + delay > deadline:
+            raise HTTPException(429, '批改請求太頻繁，請稍後再試。')
+        # No lock, database connection, model slot, or payment during the wait.
+        sleep(delay)
     try:
-        now = monotonic()
-        address = request.client.host if request.client else 'unknown'
-        with attempts_lock:
-            for key, times in list(attempts_by_client.items()):
-                recent = [stamp for stamp in times if now - stamp < 60]
-                if recent:
-                    attempts_by_client[key] = recent
-                else:
-                    del attempts_by_client[key]
-            if len(attempts_by_client.get(address, [])) >= 8 or len(attempts_by_client) >= 1024:
-                raise HTTPException(429, '批改請求太頻繁，請稍後再試。')
-            attempts_by_client.setdefault(address, []).append(now)
         yield
     finally:
-        slots.release()
+        with attempts_lock:
+            active_requests -= 1
 
 
 @router.post('/api/essay-review')

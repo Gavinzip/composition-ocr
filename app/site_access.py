@@ -31,7 +31,11 @@ async def gate(request, call_next):
     members=accounts.enabled() and not hasattr(request.state,'local_settings')
     assets=path.startswith('/static/bundle/') or path.startswith('/static/') and path.endswith(('.js','.css'))
     if members and not public and not assets and path not in ('/account','/static/account.js','/static/account.css') and not path.startswith(('/api/account/', '/api/local/')):
-        member=await run_in_threadpool(accounts.identify,request)
+        try:
+            member = await run_in_threadpool(accounts.identify, request)
+        except HTTPException as exc:
+            return JSONResponse({'detail': exc.detail}, status_code=exc.status_code,
+                                headers={'Cache-Control': 'no-store'})
         if not member or (demo and member[1]!='demo' and not member[1].startswith('plan_')):
             if path.startswith('/api/'):
                 return JSONResponse({'detail':'請先登入。'},401,headers={'Cache-Control':'no-store'})

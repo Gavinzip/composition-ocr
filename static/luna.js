@@ -33,7 +33,8 @@
     }
     return {template_id:result.template.id, columns};
   }
-  async function grade(result, options, revision, rest=[], onWait, previewMarks) {
+  const direct=(_step,send)=>send({});
+  async function grade(result, options, revision, rest=[], onWait, previewMarks, dispatch=direct) {
     const pages=[result,...rest];
     const draft={...textPage(result),grader:Grades.grader,source:result.recognition_source,options,continuations:rest.map(textPage)};
     const headers={'Content-Type':'application/json'};
@@ -50,11 +51,13 @@
         verify(local);
         if(local.some(r=>r.marks.length)) previewMarks?.(local,true);
       }
-      await pace(onWait);
       try {
-        const {audit,continuations=[],proposed,...first}=await post('annotate',body,{
-          ...headers,'X-Local-Revision':revision,'X-Luna-Ticket':ticket,'X-Luna-Consent':'grade-text-paid'
-        },AbortSignal.timeout(145000));
+        const {audit,continuations=[],proposed,...first}=await dispatch(part,async (job,rpm)=>{
+          await pace(onWait,rpm);
+          return post('annotate',body,{
+            ...headers,...job,'X-Local-Revision':revision,'X-Luna-Ticket':ticket,'X-Luna-Consent':'grade-text-paid'
+          },AbortSignal.timeout(145000));
+        });
         (result.ai_runs??=[]).push(audit);
         const reviews=verify([first,...continuations]);
         if(part==='corrections') previewMarks?.(reviews,false);
@@ -129,14 +132,14 @@
 
   // OCR has already completed. The caller supplies exactly the levels confirmed
   // for this run. Keep levels sequential so each pair fits the concurrency limit.
-  async function reviewBook(pages,options,revision,levels,visible,onWait,check=()=>true,previewMarks){
+  async function reviewBook(pages,options,revision,levels,visible,onWait,check=()=>true,previewMarks,dispatch){
     const [doc,...others]=pages;
     const rest=others.map(d=>d.result);
     const guard=()=>{if(!check()) throw Error('稿件或批改要求已變更，未繼續批改。')};
     return Grades.collect(pages,options,levels,async(config,index)=>{
       guard();
       const reply=visible ? await gradeVisible(doc,config,revision,rest,previewMarks)
-                          : await grade(doc.result,config,revision,rest,onWait);
+                          : await grade(doc.result,config,revision,rest,onWait,undefined,dispatch);
       guard();
       return reply;
     });
@@ -170,10 +173,10 @@
     return scope;
   }
 
-  // One queue per tab. Respect the personal reviewer's eight calls/minute.
+  // Keep the same rolling window across batches, including manual reviews.
   const starts=[];
-  async function pace(onWait) {
-    while (starts.length >= 8) {
+  async function pace(onWait,rpm=8) {
+    while (starts.length >= rpm) {
       const wait = starts[0] + 61000 - performance.now();
       if (wait <= 0) { starts.shift(); continue; }
       onWait?.(Math.ceil(wait/1000));
@@ -216,8 +219,8 @@
     preview.removeAttribute('src');
   }
 
-  async function readPage(page, options, revision, single, progress, reader) {
-    await pace(progress);
+  async function readPage(page, options, revision, single, progress, reader, job, rpm, early) {
+    await pace(progress,rpm);
     const scope=page.scope;
     if(!scope.edge && (scope.used || scope.level!==options.level || scope.reader!==reader || performance.now()-scope.created>230000)){
       const next=await prepare(page.file,options,AbortSignal.timeout(45000),reader);
@@ -233,8 +236,8 @@
     const stopWatch=target && LunaProgress.watchRequest(elapsed=>progress(0,elapsed));
     scope.used=true;
     try{
-      const data=scope.edge ? await EdgeScan.read(page,options,reader,post) : await post('read',formFor(page.file,options,reader),{
-        'X-Local-Revision':revision,'X-Luna-Ticket':scope.ticket,'X-Luna-Consent':'read-image-paid'
+      const data=scope.edge ? await EdgeScan.read(page,options,reader,post,job,early) : await post('read',formFor(page.file,options,reader),{
+        ...job,'X-Local-Revision':revision,'X-Luna-Ticket':scope.ticket,'X-Luna-Consent':'read-image-paid'
       },AbortSignal.timeout(210000));
       return documentFrom(data,page,options);
     }finally{
@@ -244,19 +247,17 @@
     }
   }
 
-  async function scan(groups,options,refresh,selectionSize) {
+  async function scan(groups,options,refresh,selectionSize,streaming=false) {
     const submitted=performance.now();
     const reader=selectedReader();
     const settings=await OCRLocal.settings();
     if(!settings.configured && settings.source==='platform')throw Error('平台尚未設定批改服務。');
     if(!settings.configured)throw Error('本機尚未設定 OpenAI 金鑰。請開啟本機設定，稿紙已保留。');
     const single=selectionSize===1;
-    const needed=groups.reduce((n,g)=>n+g.pages.filter(p=>p.scope).length+2,0);
-    if(settings.remaining<needed) throw Error('本批需要 '+needed+' 次，今日額度不足，尚未送出。');
     if(settings.source==='subscription' && el('reader-choice').querySelector('input:checked').disabled)
       throw Error('訂閱不支援所選的讀圖模型。');
-    for(const g of groups)Submission.state(g,'queued','等待辨識');
-    for(const g of groups){
+    const tickets=streaming ? EdgeScan.prime(groups,options,reader,post) : null;
+    async function processEssay(g,dispatch=direct){
       const started=submitted;
       const active=g.pages.filter(p=>p.scope);
       try{
@@ -271,14 +272,15 @@
             });
           }
           const pending=new Set(pair);
-          const replies=await Promise.allSettled(pair.map(async page=>{
+          const replies=await Promise.allSettled(pair.map(async (page,offset)=>{
             const progress=(seconds,elapsed)=>{
               Submission.state(g,seconds?'queued':'reading',seconds?'等候辨識 · '+seconds+' 秒':
                 readerName(reader)+' 辨識中　'+(index+pair.length-pending.size)+' / '+active.length+(elapsed?' · '+elapsed+' 秒':''));
               if(!seconds) Submission.activePage(g,page);
               if(!elapsed) refresh();
             };
-            const doc=await readPage(page,options,settings.revision,single,progress,reader);
+            const doc=await dispatch(index+offset,(job,rpm)=>
+              readPage(page,options,settings.revision,single,progress,reader,job,rpm,tickets?.early));
             pending.delete(page);
             if(!g.card)page.button.querySelector('small').textContent+=' · 已辨識';
             if(single && pending.has(pair[1]) && page===pair[0]){
@@ -324,7 +326,7 @@
             stamp(current().result,'submission_to_first_mark_seconds',started);
           }
         };
-        const version=await reviewBook(g.docs,options,settings.revision,[options.level],single,grading,undefined,previewMarks);
+        const version=await reviewBook(g.docs,options,settings.revision,[options.level],single,grading,undefined,previewMarks,dispatch);
         Grades.activate(g.docs,version);
         window.EssayHistory?.completed(g.docs);
         g.docs.forEach(d=>{d.freshInk=true});
@@ -347,6 +349,12 @@
         refresh();
       }
     }
+    if(groups.length>1 && document.body?.dataset.classroom==='enabled'){
+      try{return await window.ClassroomQueue.run(groups,processEssay,refresh,streaming)}
+      finally{tickets?.stop()}
+    }
+    for(const g of groups)Submission.state(g,'queued','等待辨識');
+    for(const g of groups)await processEssay(g);
   }
 
   const textOnly = result => ['luna_image','reducto_image','typeset_example'].includes(result?.recognition_source);

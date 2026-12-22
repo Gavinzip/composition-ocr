@@ -26,6 +26,9 @@ def home(request:Request):
         page=page.replace('<body ',f'<body data-member="{request.state.member_id}" data-source="{source}" ')
         page=page.replace('</nav>',f'<button type="button" id="logout">{label}</button></nav>',1)
         if getattr(request.app.state,'demo_only',False):
+            from app import classroom
+            if classroom.enabled():
+                page = page.replace('<body ', '<body data-classroom="enabled" ')
             from app.cloud_page import workbench
             from app.delivery import optimize
             from app.services.reducto_reader import cloud_enabled

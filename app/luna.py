@@ -528,6 +528,8 @@ def annotate(request: Request, draft: TextDraft):
     if not hasattr(request.state,'cloud_usage') and request.state.local_settings is None:
         raise HTTPException(403,'隔離預覽不能送批。')
     sending = request.url.path == '/api/luna/annotate'
+    if sending and request.headers.get('x-classroom-job') and request.headers.get('x-classroom-step') != draft.part:
+        raise HTTPException(409,'批改工作與送件內容不符，未送出。')
     expected = claim_ticket(request, 'grade-text-paid') if sending else None
     chunks, content = draft_text(draft)
     digest = hashlib.sha256(draft.model_dump_json().encode()).digest()

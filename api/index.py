@@ -5,11 +5,9 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import accounts, luna, site_pages, site_access, plan_auth, plan_routes
-from app.cloud_usage import CloudUsage, DAILY_LIMIT, used
+from app import classroom, accounts, luna, site_pages, site_access, plan_auth, plan_routes
+from app.cloud_usage import CloudUsage
 from app.main import document_pages
-from contextlib import closing
-import time
 
 os.environ.update(SITE_USER_ACCOUNTS='true', SITE_ADMIN_ONLY='false', OCR_ADMIN_DISABLED='1')
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -29,6 +27,7 @@ def authorize(request: Request):
     request.state.reducto_config = None
 
 
+app.include_router(classroom.router, dependencies=[Depends(authorize)])
 app.include_router(luna.router, dependencies=[Depends(authorize)])
 app.post('/api/pages', dependencies=[Depends(authorize)])(document_pages)
 from app.delivery import asset
@@ -47,13 +46,11 @@ def usage(request: Request):
         if not plan_auth.enabled():
             raise HTTPException(403,'本站尚未開通個人訂閱。')
         from app.services import plan_transport
-        with closing(accounts.connect()) as db, db:
+        with accounts.connect() as db:
             headers=plan_auth.headers(db,request.state.member_id)
         return {'source':'subscription','configured':True,'subscription_enabled':True,
                 'models':plan_transport.catalog(headers)}
-    with closing(accounts.connect()) as db:
-        count = used(db, request.state.member_id, int(time.time()))
-    return {'source':'platform','remaining':max(0, DAILY_LIMIT-count),'limit':DAILY_LIMIT,
+    return {'source':'platform',
             'configured':bool(os.getenv('OPENAI_API_KEY','').strip()),'subscription_enabled':plan_auth.enabled()}
 
 

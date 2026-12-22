@@ -335,19 +335,25 @@
     };
     get('extra-options').append(same);
   }
+  // Selection is always free. The same explicit submit authorizes the whole batch.
+  function canStream(){
+    return preparing && groups.length>1 && groups.every(g=>g.prepared &&
+      ['waiting','preparing','ready'].includes(g.state));
+  }
   function updateSubmit(pending = false) {
-    const ready = groups.filter(g => g.state === 'ready');
+    const streaming=canStream();
+    const ready = streaming ? groups : groups.filter(g => g.state === 'ready');
     get('open-reviewed').hidden = !personal || !window.Lesson?.available;
     get('open-reviewed').disabled = working || processing;
     updateExampleLinks();
     if(get('match-example'))get('match-example').hidden=!current()?.savedExample;
-    get('consent').hidden = !files.length || preparing || processing || !ready.length;
+    get('consent').hidden = !files.length || (preparing && !streaming) || processing || !ready.length;
     const submit = get('start-analysis');
     const grade=get('upload-grade');
-    if(grade) grade.disabled=preparing || working || processing;
-    submit.disabled = pending || preparing || working || processing || !ready.length;
+    if(grade) grade.disabled=(preparing && !streaming) || working || processing;
+    submit.disabled = pending || (preparing && !streaming) || working || processing || !ready.length;
     if (personal) {
-      const pages = ready.reduce((n,g)=>n+g.pages.filter(p=>p.scope).length,0);
+      const pages = ready.reduce((n,g)=>n+(streaming ? g.planned : g.pages.filter(p=>p.scope).length),0);
       const skipped = groups.length - ready.length;
       const reader = Luna.selectedReader();
       const label = {luna:'省錢 Luna',terra:'均衡 Terra',sol:'精準 Sol',reducto:'Reducto Mini'}[reader];
@@ -356,18 +362,18 @@
       selectedLabel.textContent=label;
       selectedLabel.dataset.short=Luna.readerName(reader);
       Luna.markRecommended(selectedLabel,Luna.readerName(reader));
-      picker.disabled=preparing || working || processing;
+      picker.disabled=(preparing && !streaming) || working || processing;
       get('upload-grader').disabled=picker.disabled;
       const grader=Luna.readerName(Grades.grader);
       const cost = Submission.estimate(reader,pages,ready.length,Grades.grader);
       get('price-basis').textContent='每篇一頁，含 '+grader+' 兩次批改，依相同文字用量估算。';
-      const count = ready.length+' 篇共 '+pages+' 頁'+(skipped ? '（略過 '+skipped+' 份）' : '');
+      const count = ready.length+(streaming?' 篇最多 ':' 篇共 ')+pages+' 頁'+(skipped ? '（略過 '+skipped+' 份）' : '');
       get('price-current').textContent = ready.length ? '本次 '+count+'，約 US$'+cost.total : '';
       for (const row of get('price-comparison').querySelectorAll('tbody tr')) {
         row.cells[1].textContent='$'+Submission.estimate(row.dataset.reader,1,1,Grades.grader).perThousand;
         row.classList.toggle('chosen',row.dataset.reader === reader);
       }
-      get('send-note').textContent = count+' · '+(reader==='reducto'?'Reducto 讀圖，':'')+grader+' Low 訂正與寫作建議';
+      get('send-note').textContent = (streaming?'稿紙準備好就能並行批改。':'')+count+' · '+(reader==='reducto'?'Reducto 讀圖，':'')+grader+' Low 訂正與寫作建議';
       get('local-only').hidden = cloud || submit.disabled;
       get('local-only').disabled = cloud || submit.disabled;
     }
@@ -400,7 +406,7 @@
     const done = groups.filter(g=>g.state==='done').length;
     const failed = groups.filter(g=>g.state==='error').length;
     const empty = groups.filter(g=>g.state==='empty').length;
-    const batch=groups.some(g=>g.card && g.submitted);
+    const batch=groups.some(g=>g.card && (processing || g.submitted));
     const backLabel=batch ? '回到整批 '+done+'/'+groups.length : '回到整批';
     if(backBatch.textContent!==backLabel)backBatch.textContent=backLabel;
     entry.classList.toggle('batch-active',batch);
@@ -438,6 +444,21 @@
       if (!working && !processing) setSelection(files.filter(f=>f!==file));
     }));
     refresh();
+    if(cloud && personal && document.body.dataset.source==='platform' &&
+       document.body.dataset.classroom==='enabled' && window.EdgeScan){
+      const layout=await ClassroomQueue.plan(groups,EdgeScan.pageCount,navigator.hardwareConcurrency);
+      if(version!==pickingVersion)return;
+      if(layout){
+        const batch=groups;
+        const pending=ClassroomQueue.prepare(batch,layout,(g,limit)=>Submission.prepare(g,personal,limit));
+        refresh();
+        await pending;
+        if(version!==pickingVersion)return;
+        preparing=false;
+        refresh();
+        return;
+      }
+    }
     let count = 0;
     for (const group of groups) {
       if (version !== pickingVersion) return;
@@ -615,8 +636,9 @@
   picker.addEventListener('change', () => selectFiles(picker.files));
   form.onsubmit = async event => {
     event.preventDefault();
-    if (working || preparing || processing || !files.length) return;
-    const ready = groups.filter(g=>g.state==='ready');
+    const streaming=canStream();
+    if (working || (preparing && !streaming) || processing || !files.length) return;
+    const ready = streaming ? groups.slice() : groups.filter(g=>g.state==='ready');
     if (!ready.length) return;
     const options = Submission.options;
     get('upload-error').textContent = '';
@@ -625,7 +647,7 @@
       processing = true;
       refresh();
       try {
-        await Luna.scan(ready, options, refresh, groups.length);
+        await Luna.scan(ready, options, refresh, groups.length,streaming);
         if (groups.length===1 && groups[0].state==='done' && !get('results').hidden) clearFiles();
       } catch (error) {
         get('upload-error').textContent = error.message;

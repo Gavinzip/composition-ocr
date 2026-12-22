@@ -1,6 +1,5 @@
 """Private grading snapshots. Authentication belongs to the existing site middleware."""
 import os
-from contextlib import closing
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -133,7 +132,7 @@ def required(row):
 
 @router.get('')
 def recent(q: str = Query('', max_length=120), offset: int = Query(0, ge=0), member=Depends(owner)):
-    with closing(accounts.connect()) as db:
+    with accounts.connect() as db:
         rows = db.execute("""
             SELECT h.id, h.title, h.level, h.page_count, h.created_at, o.extension
             FROM essay_history h LEFT JOIN essay_originals o USING (member,id)
@@ -147,7 +146,7 @@ def recent(q: str = Query('', max_length=120), offset: int = Query(0, ge=0), mem
 @router.put('/{key}')
 def save(key: UUID, member=Depends(owner), book: Snapshot=Depends(snapshot)):
     pages = [page.model_dump(mode='json') for page in book.pages]
-    with closing(accounts.connect()) as db, db:
+    with accounts.connect() as db:
         # The client reuses this UUID only when retrying the same grading run.
         db.execute("""INSERT INTO essay_history(member,id,title,level,page_count,pages)
                       VALUES (%s,%s,%s,%s,%s,%s) ON CONFLICT (member,id) DO NOTHING""",
@@ -157,7 +156,7 @@ def save(key: UUID, member=Depends(owner), book: Snapshot=Depends(snapshot)):
 
 @router.get('/{key}')
 def read(key: UUID, member=Depends(owner)):
-    with closing(accounts.connect()) as db:
+    with accounts.connect() as db:
         title, pages = required(db.execute(
             'SELECT title,pages FROM essay_history WHERE member=%s AND id=%s',(member,key)).fetchone())
     return {'title':title,'pages':pages}
@@ -165,7 +164,7 @@ def read(key: UUID, member=Depends(owner)):
 
 @router.patch('/{key}')
 def rename(key: UUID, body: Title, member=Depends(owner)):
-    with closing(accounts.connect()) as db, db:
+    with accounts.connect() as db:
         required(db.execute('UPDATE essay_history SET title=%s WHERE member=%s AND id=%s RETURNING id',
                             (body.title,member,key)).fetchone())
     return {'title':body.title}
@@ -173,7 +172,7 @@ def rename(key: UUID, body: Title, member=Depends(owner)):
 
 @router.delete('/{key}')
 def remove(key: UUID, member=Depends(owner)):
-    with closing(accounts.connect()) as db, db:
+    with accounts.connect() as db:
         required(db.execute('DELETE FROM essay_history WHERE member=%s AND id=%s RETURNING id',
                             (member,key)).fetchone())
     return {'ok':True}
@@ -195,7 +194,7 @@ async def original(request: Request):
 @router.put('/{key}/original')
 def attach(key: UUID, member=Depends(owner), file=Depends(original)):
     data, ext = file
-    with closing(accounts.connect()) as db, db:
+    with accounts.connect() as db:
         required(db.execute('SELECT id FROM essay_history WHERE member=%s AND id=%s FOR KEY SHARE',
                             (member,key)).fetchone())
         db.execute("""INSERT INTO essay_originals(member,id,extension,content)
@@ -205,7 +204,7 @@ def attach(key: UUID, member=Depends(owner), file=Depends(original)):
 
 @router.get('/{key}/original')
 def download(key: UUID, member=Depends(owner)):
-    with closing(accounts.connect()) as db:
+    with accounts.connect() as db:
         data,ext = required(db.execute('SELECT content,extension FROM essay_originals WHERE member=%s AND id=%s',
                                        (member,key)).fetchone())
     return Response(bytes(data), media_type='application/octet-stream',
@@ -215,7 +214,7 @@ def download(key: UUID, member=Depends(owner)):
 
 @router.delete('/{key}/original')
 def detach(key: UUID, member=Depends(owner)):
-    with closing(accounts.connect()) as db, db:
+    with accounts.connect() as db:
         required(db.execute('DELETE FROM essay_originals WHERE member=%s AND id=%s RETURNING id',
                             (member,key)).fetchone())
     return {'ok':True}

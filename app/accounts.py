@@ -1,5 +1,5 @@
 """Member sessions for the network site only. No administrator privileges."""
-from contextlib import closing
+from contextlib import closing, contextmanager
 from pathlib import Path
 import os
 import secrets
@@ -20,12 +20,19 @@ def enabled():
             and os.getenv('SITE_ADMIN_ONLY', '').lower() != 'true')
 
 
-def connect():
-    if os.getenv('ESSAY_DATABASE_URL'):
-        import certifi
-        import psycopg
-        return psycopg.connect(os.environ['ESSAY_DATABASE_URL'], sslmode='verify-full',
-                               sslrootcert=certifi.where(), prepare_threshold=None, connect_timeout=8)
+@contextmanager
+def connect(*, single_statement=False):
+    url = os.getenv('ESSAY_DATABASE_URL')
+    if url:
+        from app.member_pool import transaction
+        with transaction(url, single_statement=single_statement) as db:
+            yield db
+        return
+    with closing(_local_database()) as db, db:
+        yield db
+
+
+def _local_database():
     if os.getenv('VERCEL'):
         raise HTTPException(503, '尚未連接會員資料庫。')
     folder = Path(os.getenv('ADMIN_DATA_DIR', 'data'))
@@ -51,7 +58,7 @@ def identify(request):
     token = request.cookies.get(COOKIE)
     if not token:
         return None
-    with closing(connect()) as db:
+    with connect(single_statement=True) as db:
         return query(db, """SELECT id,name FROM members JOIN member_sessions ON member=id
                              WHERE digest=? AND expires>?""",(fingerprint(token),time.time())).fetchone()
 
@@ -97,7 +104,7 @@ def logout(request: Request, response: Response):
             revoked = disconnect(member[0])
             response.delete_cookie(COOKIE)
             return {'ok':True,'revoked':revoked}
-    with closing(connect()) as db, db:
+    with connect() as db:
         query(db, 'DELETE FROM member_sessions WHERE digest=?',(fingerprint(request.cookies.get(COOKIE,'')),))
     response.delete_cookie(COOKIE)
     return {'ok':True}
@@ -113,7 +120,7 @@ def authenticate(action: str, request: Request, response: Response, body: Creden
         raise HTTPException(422,'密碼至少 10 個字元。')
     now=int(time.time())
     old=fingerprint(request.cookies.get(COOKIE,''))
-    with closing(connect()) as db, db:
+    with connect() as db:
         if action not in ('register','login') or body is None:
             raise HTTPException(400,'請輸入帳號及密碼。')
         ip=fingerprint(request.client.host)

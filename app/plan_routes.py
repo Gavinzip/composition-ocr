@@ -2,7 +2,6 @@
 import json
 import secrets
 import time
-from contextlib import closing
 
 import httpx
 from fastapi import APIRouter, HTTPException, Request
@@ -33,7 +32,7 @@ def start(request: Request):
     state,browser,verifier,nonce = [secrets.token_urlsafe(40) for _ in range(4)]
     now = int(time.time())
     pending = plan_auth.cipher().encrypt(json.dumps([verifier,nonce]).encode())
-    with closing(accounts.connect()) as db, db:
+    with accounts.connect() as db:
         db.execute('DELETE FROM plan_signins WHERE expires<=%s',(now,))
         db.execute('INSERT INTO plan_signins VALUES (%s,%s,%s,%s)',
                    (fingerprint(state),fingerprint(browser),pending,now+600))
@@ -51,7 +50,7 @@ def callback(request: Request):
             str(request.base_url).rstrip('/') != plan_auth.CALLBACK.removesuffix(CALLBACK)):
         return failed
     now = int(time.time())
-    with closing(accounts.connect()) as db, db:
+    with accounts.connect() as db:
         pending = db.execute("""DELETE FROM plan_signins WHERE state_hash=%s AND browser_hash=%s
             AND expires>%s RETURNING pending""",(fingerprint(params['state']),fingerprint(browser),now)).fetchone()
     if not pending or 'error' in params or len(params.getlist('code'))!=1:
@@ -66,7 +65,7 @@ def callback(request: Request):
     except (jwt.PyJWTError,httpx.HTTPError,ValueError,KeyError,TypeError,plan_auth.InvalidToken):
         return failed
     token=secrets.token_urlsafe(32)
-    with closing(accounts.connect()) as db, db:
+    with accounts.connect() as db:
         # One active grant per verified issuer/client/subject. Never attach it to demo.
         db.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',(owner,))
         db.execute('DELETE FROM member_sessions WHERE expires<=%s',(now,))
@@ -90,7 +89,7 @@ def callback(request: Request):
 
 
 def disconnect(member):
-    with closing(accounts.connect()) as db, db:
+    with accounts.connect() as db:
         grant=db.execute('DELETE FROM plan_connections WHERE member=%s RETURNING credentials,identity_hash',
                          (member,)).fetchone()
         db.execute('DELETE FROM member_sessions WHERE member=%s',(member,))
