@@ -93,9 +93,15 @@
         if (!textReview) page.push('批註待核對「'+(item.quote || '原稿')+'」');
         return;
       }
+      // The review format stores omitted punctuation and missing words as insertions.
+      if (type==='insert') {
+        if (!mark || !item.replacement?.trim()) return;
+        if (!/[\p{L}\p{N}]/u.test(item.replacement)) type='punctuation';
+      }
       const tone = toneFor(item,type,mark);
       const text = {
         verify:'核對原字',delete:'刪',idiom:item.term,comment:item.note,
+        punctuation:'補「'+item.replacement+'」',
         issue:item.suggestion, develop:item.suggestion,
         expansion:'若有此經驗，可寫「'+item.replacement+'」',
         wording:tone==='correction' && Array.from(item.replacement || '').length>12 ? '調整語句' : '可改「'+item.replacement+'」'

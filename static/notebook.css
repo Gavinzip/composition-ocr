@@ -198,7 +198,6 @@ fieldset label { display: flex; align-items: center; min-height: 44px; color: va
 .side-note.range::after { bottom: 1px; }
 .ink-label { display: block; font: 550 14px/1.42 "PingFang TC", sans-serif; color: var(--accent-dark); }
 .ink-text { display: block; text-wrap: balance; max-inline-size: 18em; }
-.side-note.insertion::before { content: "∧"; position: absolute; bottom: -7px; right: -13px; font: 700 16px/1 sans-serif; writing-mode: horizontal-tb; }
 .cell[data-ink=replace] .original-glyph > span { text-shadow: 1px 0 var(--paper), -1px 0 var(--paper), 0 1px var(--paper), 0 -1px var(--paper); }
 .cell[data-ink=replace] .original-glyph::before, .cell[data-ink=replace] .original-glyph::after, .cell[data-ink=delete] .original-glyph::before { content: ""; position: absolute; width: 118%; height: 3px; background: var(--annotation-correction); border-radius: 2px; transform: rotate(45deg); z-index: -1; }
 .cell[data-ink=replace] .original-glyph::after { transform: rotate(-45deg); }

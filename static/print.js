@@ -47,7 +47,7 @@
     for(const {part:{side,col,row,end},inset,start,extent} of notes) {
       const left=x[col]+(1+inset)*40, top=50+40*start, capacity=Math.max(1,Math.floor((extent-.1)*2));
       const color=root.Folio.colors[side.dataset.tone] || ink;
-      if(side.classList.contains('insertion')) paper.push(`<path d="M${left-4} ${50+40*(row+(side.dataset.kind==='insert'?1:0))-6}l7 6 -7 6" stroke="${color}" stroke-width="2" fill="none"/>`);
+      if(side.dataset.kind==='insert') paper.push(`<path d="M${left+3} ${50+40*end-6}l-7 6 7 6" stroke="${color}" stroke-width="2" fill="none"/>`);
       if(side.classList.contains('range')) paper.push(`<path d="M${left} ${50+40*row}v${(end-row)*40}" stroke="${color}"/>`);
       const chars=Array.from(side.textContent), lastLine=Math.ceil(chars.length/capacity)-1;
       chars.forEach((c,i)=>paper.push(`<text x="${left+13+23*(lastLine-Math.floor(i/capacity))}" y="${top+21+20*(i%capacity)}" font-size="18" fill="${color}">${escape(c)}</text>`));

@@ -39,14 +39,19 @@ test('idiom references require a unique quote and a certain reading',()=>{
   assert.equal(idiomAt({...item,...anchor,needs_review:true},{},source), null);
 });
 
-test('offline export keeps the source, cross and insertion on a single escaped page',()=>{
+test('offline export keeps the source, cross and full idiom range without an insertion',()=>{
   global.Folio = require('../static/folio.js');
   const print=require('../static/print.js');
   const result={template:{rows:20,columns:20},cells:[{column:19,row:1,cell_id:'id',text:'以'}]};
-  const side={textContent:'傾盆大雨',dataset:{kind:'idiom'},classList:{contains:c=>c==='insertion'}};
-  const svg=print.annotated(result,[{ids:['id'],mark:true,type:'replace',parts:[{col:19,row:1,end:2,length:4,side}]}],'<test&>');
+  const side={textContent:'傾盆大雨',dataset:{kind:'idiom',tone:'detail'},classList:{contains:c=>c==='range'}};
+  const svg=print.annotated(result,[
+    {ids:['id'],mark:true,type:'replace',parts:[]},
+    {type:'idiom',parts:[{col:19,row:1,end:5,length:4,side}]}
+  ],'<test&>');
   assert.equal(svg.match(/<svg /g).length,1);
   assert.equal(svg.match(/<path /g).length,2);
+  assert.match(svg,/90v160" stroke="#d45332"/);
+  assert.doesNotMatch(svg,/l-?7 6/);
   assert.ok(svg.includes('>以</text>') && svg.includes('>傾</text>') && svg.includes('&lt;test&amp;&gt;'));
 });
 
@@ -140,12 +145,45 @@ test('right margin export separates deletion strokes from insertion at a grid bo
   global.Folio=require('../static/folio.js');
   const print=require('../static/print.js');
   const result={template:{rows:5,columns:1},cells:[{column:0,row:0,cell_id:'a',text:'的'}]};
-  const side={textContent:'在',dataset:{kind:'insert'},classList:{contains:c=>c==='insertion'}};
+  const side={textContent:'在',dataset:{kind:'insert'},classList:{contains:()=>false}};
   const entries=[{mark:true,type:'delete',ids:['a'],parts:[]},
     {type:'insert',parts:[{col:0,row:1,end:2,length:1,side}]}];
   const svg=print.annotated(result,entries,'');
   assert.match(svg,/v34m8 -34v34/);
   assert.doesNotMatch(svg,/刪|l32 -32/);
-  assert.match(svg,/124l7 6 -7 6/);
+  assert.match(svg,/M56\.2 124l-7 6 7 6/);
   assert.ok(Number(svg.match(/<text x="([\d.]+)"[^>]*>在</)[1])>52);
+});
+
+test('idiom suggestions keep the full quote, grouped Latin cell and example',()=>{
+  const {notesFor}=require('../static/folio.js');
+  const {markCells}=require('../static/essay-source.js');
+  const text='我們做了一個DIY名叫防蟲精油！';
+  const owners=Array.from(text,(_,i)=>'id'+(i<6?i:Math.max(6,i-2)));
+  const source={text,uncertain:[],paragraphs:[{text,owners}]};
+  const item={paragraph:1,start:0,end:owners.length,quote:text,term:'躍躍欲試',example:'一聽說可以動手做，我就躍躍欲試。'};
+  const review={mode:'luna_text',marks:[],idioms:[item]};
+  const [note]=notesFor(review,source,markCells);
+  assert.deepEqual(note.ids,Array.from(new Set(owners)));
+  assert.equal(note.ids.length,14);
+  assert.equal(note.type,'idiom');
+  assert.equal(note.tone,'detail');
+  assert.equal(note.mark,false);
+  assert.ok(note.reason.includes(item.example));
+  source.uncertain.push({paragraph:1,start:11,end:12});
+  assert.deepEqual(notesFor(review,source,markCells),[]);
+});
+
+test('only missing text gets an insertion, punctuation stays a correction in the margin',()=>{
+  const {notesFor}=require('../static/folio.js');
+  const mark={kind:'insert',quote:'之',cell_ids:['id'],evidence:'local_grammar'};
+  const noteFor=replacement=>notesFor({mode:'luna_text',marks:[{...mark,replacement}],idioms:[]},{},()=>['id'])[0];
+  for(const word of ['後','我們','A','２']) assert.equal(noteFor(word).type,'insert');
+  for(const symbol of ['，','！','……','。』']){
+    const note=noteFor(symbol);
+    assert.equal(note.type,'punctuation');
+    assert.equal(note.tone,'correction');
+    assert.equal(note.change,'補「'+symbol+'」');
+  }
+  assert.equal(noteFor(''),undefined);
 });

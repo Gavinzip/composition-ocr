@@ -356,7 +356,7 @@
     const optional = entry.tone === 'detail';
     const pageNote = type === 'page';
     const sections = [];
-    for (const id of pageNote ? ['c00_r00'] : type === 'idiom' ? ids.slice(0,1) : ids) {
+    for (const id of pageNote ? ['c00_r00'] : ids) {
       const button = sheet ? sheet.grid.querySelector('[data-cell-id="'+CSS.escape(id)+'"]') : gridButton(id);
       if (!button) continue;
       if (!pageNote) {
@@ -383,8 +383,9 @@
       side.setAttribute('aria-hidden','true');
       if (optional) side.classList.add('optional');
       if (!index) side.append(el('span',change,'ink-text'));
-      if (!unsure && (type === 'idiom' || type === 'insert')) side.classList.add('insertion');
-      else if (!pageNote && (end-row>1 || sections.length>1 || optional)) side.classList.add('range');
+      if (!pageNote && type !== 'insert' && (end-row>1 || sections.length>1 || optional || type === 'punctuation')) {
+        side.classList.add('range');
+      }
       side.dataset.reviewRegion = 'advice';
       side.onclick = event => {
         event.stopPropagation();
@@ -661,7 +662,12 @@
     if(OCRReview.unreadable(selectedCell()) && get('inspect-page').hidden){
       OriginalFile.compare(current(),get('view-original')).then(()=>frameSelection(jump));
     }
-    if(choice?.parts[0])reveal(choice.parts[0].side);
+    // Keep a wrapped note on the selected column when reading a magnified page.
+    if (choice?.parts.length) {
+      const col = Number(gridButton(id).style.gridColumn)-1;
+      const part = choice.parts.find(part=>part.col===col);
+      if (part) reveal(part.side);
+    }
     frameSelection(jump);
   }
   function frameSelection(jump=false){
