@@ -28,6 +28,26 @@ window.EdgeScan=(()=>{
       });
     }finally{worker.terminate();clearTimeout(timer);signal.removeEventListener('abort',abort)}
   }
+  function loadPdf(lib,paths,data){
+    lib.GlobalWorkerOptions.workerSrc=paths['pdf.worker.min.mjs'];
+    return lib.getDocument({data,isEvalSupported:false,useWasm:false,maxImageSize:24000000,stopAtErrors:true});
+  }
+
+  // Read only the page count before consent. A catalog match requires the entire PDF.
+  async function pageCount(file){
+    if(file.size>4*1024*1024 || /\.tiff?$/i.test(file.name))return null;
+    if(!/\.pdf$/i.test(file.name))return {total:1,body:1};
+    const data=await file.arrayBuffer();
+    const digest=await hex(data);
+    const known=startupData.catalog?.files.find(item=>item.sha256===digest);
+    if(known)return {total:known.pages.length+known.blank.length,body:known.pages.length};
+    const paths=assets(),lib=await import(paths['pdf.min.mjs']);
+    const task=loadPdf(lib,paths,data);
+    try{
+      const {numPages}=await task.promise;
+      return {total:numPages,body:numPages};
+    }finally{await task.destroy()}
+  }
   async function split(group,limit){
     const {file,controller:{signal}}=group;
     let loading;
@@ -45,8 +65,7 @@ window.EdgeScan=(()=>{
         known=startupData.catalog?.files.find(item=>item.sha256===digest);
         points=samples.get(file);
         const lib=await import(paths['pdf.min.mjs']);
-        lib.GlobalWorkerOptions.workerSrc=paths['pdf.worker.min.mjs'];
-        loading=lib.getDocument({data,isEvalSupported:false,useWasm:false,maxImageSize:24000000,stopAtErrors:true});
+        loading=loadPdf(lib,paths,data);
         doc=await loading.promise;
       }
       const count=doc?.numPages||1;
@@ -92,17 +111,45 @@ window.EdgeScan=(()=>{
       return {};
     }finally{await loading?.destroy().catch(()=>{})}
   }
-  async function read(page,options,reader,post){
-    const {scope}=page,{body,polygons}=scope.edge;
+  async function ticketFor(page,options,reader,post){
+    const {scope}=page,{body}=scope.edge;
     const payload=JSON.stringify({body:await url(body),ink:scope.ink_rows,options,reader});
     const headers={'Content-Type':'application/json'};
     const digest=await hex(new TextEncoder().encode(payload));
     const {ticket}=await post('grid-ticket',JSON.stringify({digest}),headers,AbortSignal.timeout(30000));
-    const data=await post('grid-read',payload,{...headers,'X-Luna-Ticket':ticket,'X-Luna-Consent':'read-image-paid'},AbortSignal.timeout(210000));
+    return {payload,ticket};
+  }
+  // Only after explicit submit. Overlap the initial ticket requests with queue
+  // registration. A ticket contains no job lease; read still requires dispatch.
+  function prime(groups,options,reader,post){
+    const early=new WeakMap();
+    let active=true;
+    for(const g of groups.slice(0,2)){
+      g.prepared.then(()=>{
+        if(!active || g.controller.signal.aborted || !['ready','queued'].includes(g.state))return;
+        const pages=g.pages.filter(p=>p.scope);
+        if(pages.length!==g.planned)return;
+        for(const page of pages.slice(0,2)){
+          if(page.scope.edge){
+            early.set(page,ticketFor(page,options,reader,post).catch(error=>({error})));
+          }
+        }
+      });
+    }
+    return {early,stop(){active=false}};
+  }
+  async function read(page,options,reader,post,job,early){
+    const {scope}=page,{polygons}=scope.edge;
+    const pending=early?.get(page);
+    early?.delete(page);
+    const {payload,ticket,error}=await (pending || ticketFor(page,options,reader,post));
+    if(error)throw error;
+    const headers={'Content-Type':'application/json'};
+    const data=await post('grid-read',payload,{...headers,...job,'X-Luna-Ticket':ticket,'X-Luna-Consent':'read-image-paid'},AbortSignal.timeout(210000));
     for(const cell of data.cells)cell.original_polygon=polygons[cell.column*20+cell.row];
     data.corners=[polygons[0][0],polygons[380][1],polygons[399][2],polygons[19][3]];
     data.original=await url(page.file);data.normalized=scope.image;
     return data;
   }
-  return {split,read,samples};
+  return {split,read,samples,pageCount,prime};
 })();

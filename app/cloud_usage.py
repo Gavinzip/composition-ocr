@@ -1,24 +1,12 @@
 """Persist consent across serverless instances. Never store original text, images or API keys."""
-from contextlib import closing
 import os
 import secrets
 import time
 
 from fastapi import HTTPException
 
-from app import accounts
+from app import accounts, classroom
 from app.passwords import fingerprint
-
-DAILY_LIMIT = 100
-
-
-def day_start(now):
-    return (now + 28800) // 86400 * 86400 - 28800
-
-
-def used(db, member, now):
-    return db.execute('SELECT count(*) FROM grading_attempts WHERE member=%s AND created >= %s',
-                      (member, day_start(now))).fetchone()[0]
 
 
 def provider_headers(member, source):
@@ -41,19 +29,22 @@ class CloudUsage:
         if self.source=='subscription' and request.headers.get('x-member-id')!=str(self.member):
             raise HTTPException(409,'個人帳號已更換，請重新載入。未送出。')
         self.path = request.url.path
+        self.job = request.headers.get('x-classroom-job','')
+        self.step = request.headers.get('x-classroom-step','')
 
     def issue(self, digest):
         purpose = 'grade-text-paid' if self.path.endswith('prepare-text') else 'read-image-paid'
         token = secrets.token_urlsafe(32)
         now = int(time.time())
-        with closing(accounts.connect()) as db, db:
-            db.execute('DELETE FROM grading_tickets WHERE expires<=%s', (now,))
-            db.execute('INSERT INTO grading_tickets VALUES (%s,%s,%s,%s,%s)',
-                       (fingerprint(token), self.session, purpose, digest, now+300))
+        with accounts.connect(single_statement=True) as db:
+            db.execute("""WITH expired AS (
+                         DELETE FROM grading_tickets WHERE expires<=%s)
+                       INSERT INTO grading_tickets VALUES (%s,%s,%s,%s,%s)""",
+                       (now, fingerprint(token), self.session, purpose, digest, now+300))
         return token
 
     def claim(self, token, intent):
-        with closing(accounts.connect()) as db, db:
+        with accounts.connect(single_statement=True) as db:
             row = db.execute("""DELETE FROM grading_tickets
                 WHERE token_hash=%s AND session_hash=%s AND purpose=%s AND expires>%s RETURNING digest""",
                 (fingerprint(token), self.session, intent, int(time.time()))).fetchone()
@@ -65,14 +56,14 @@ class CloudUsage:
     def reserve(self):
         if self.source=='subscription':
             from app import plan_auth
-            with closing(accounts.connect()) as db, db:
+            with accounts.connect() as db:
+                classroom.reserve_step(db,self)
                 return plan_auth.headers(db,self.member)
         headers = provider_headers(self.member, self.source)
-        with closing(accounts.connect()) as db, db:
-            db.execute('SELECT pg_advisory_xact_lock(%s::bigint)', (self.member,))
-            now = int(time.time())
-            if used(db,self.member,now) >= DAILY_LIMIT:
-                raise HTTPException(429, f'今日 {DAILY_LIMIT} 次平台額度已用完，台北時間午夜重設。')
-            db.execute('INSERT INTO grading_attempts VALUES (%s,%s,%s,%s)',
-                       (self.member,now,self.intent,self.source))
+        attempt = (self.member, int(time.time()), self.intent, self.source)
+        with accounts.connect(single_statement=True) as db:
+            if self.job or self.step:
+                classroom.reserve_step(db, self, attempt=attempt)
+            else:
+                db.execute('INSERT INTO grading_attempts VALUES (%s,%s,%s,%s)', attempt)
         return headers

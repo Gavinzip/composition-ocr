@@ -54,7 +54,7 @@ window.BatchShelf = (() => {
       const image=cover.querySelector('img');
       const src=page.scope?.image || page.url;
       if(image.getAttribute('src')!==src)image.src=src;
-      if(key==='ready')page.cover=cover.querySelector('figure');
+      if(key==='ready' || key==='queued')page.cover=cover.querySelector('figure');
       read.hidden=key!=='done';
       if(key==='done') {
         status.textContent='已完成';

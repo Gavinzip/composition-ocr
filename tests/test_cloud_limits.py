@@ -1,13 +1,7 @@
 import pytest
 from fastapi import HTTPException
 
-from app.cloud_usage import day_start, provider_headers, DAILY_LIMIT
-
-
-def test_midnight_in_taipei():
-    assert day_start(57599) == -28800
-    assert day_start(57600) == 57600
-    assert DAILY_LIMIT == 100
+from app.cloud_usage import provider_headers
 
 
 def test_no_silent_billing(monkeypatch):
@@ -62,3 +56,22 @@ def test_web_client_configuration_and_grant_binding(monkeypatch):
         plan_auth.unseal(blob,'second')
     with pytest.raises(ValueError):
         plan_auth.seal(dict(fields,scope='openid profile email'),'first')
+
+
+def test_platform_records_every_confirmed_call_without_daily_counter(monkeypatch):
+    from app import cloud_usage as ledger
+    from contextlib import nullcontext
+    rows=[]
+    class Db(nullcontext):
+        def __enter__(self):
+            return self
+        def execute(self, sql, params):
+            assert sql.startswith('INSERT INTO grading_attempts')
+            rows.append(params)
+    monkeypatch.setattr(ledger.accounts,'connect',lambda *, single_statement: Db())
+    monkeypatch.setenv('OPENAI_API_KEY','test')
+    u=ledger.CloudUsage.__new__(ledger.CloudUsage)
+    u.member,u.source,u.job,u.step,u.intent=7,'platform','','','read-image-paid'
+    for _ in range(101):
+        u.reserve()
+    assert len(rows)==101

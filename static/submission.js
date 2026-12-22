@@ -111,7 +111,8 @@ window.Submission = (() => {
         active++;
       }
       if(!active) return state(group,'empty','未見正文筆跡，不送出');
-      state(group,'ready',active+' 頁待批改'+(active<pages.length && !group.card?'，已略過空白頁':''));
+      if(group.submitted) state(group,'queued','等待辨識');
+      else state(group,'ready',active+' 頁待批改'+(active<pages.length && !group.card?'，已略過空白頁':''));
     }catch(e){
       if(!controller.signal.aborted)state(group,'error',e.userMessage || e.name==='Error' ? e.message : '無法讀取稿紙，請重新選檔。');
     }
