@@ -126,6 +126,7 @@ window.OriginalFile = (() => {
       .sort((a,b)=>a.source.page-b.source.page);
   }
   function source(doc) {
+    if(doc?.historyKey) return;
     if(doc?.archive) return doc.archive;
     if(doc?.file) return books.get(doc.file) || {file:doc.file,images:[doc.file]};
     const example=window.Lesson?.originalFor(doc?.result);

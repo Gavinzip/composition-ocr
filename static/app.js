@@ -9,6 +9,7 @@ function metadata(d=current()){if(!d)return {title:'',seat_number:'',title_sourc
 function titleCells(d=current()){return d?.result?.cells.filter(c=>c.role==='title').sort((a,b)=>b.column-a.column||a.row-b.row)||[];}
 function syncMetadata(){
   const d=current(), info=metadata(d), cells=titleCells(d);
+  if (d?.historyKey) return;
   const skippedTitle=['luna_image','reducto_image'].includes(d?.result?.recognition_source) && cells.length && !cells.some(c=>c.text);
   if (skippedTitle) {
     info.title_source='manual';
@@ -130,7 +131,7 @@ function canResume(doc) {
 }
 // Saved examples have their own shelf. Never count them as user uploads.
 function draftList() {
-  return docs.filter(d=>!d.savedExample && (d.modelVersions?.[0][0] || OriginalFile.siblings(d)[0])===d);
+  return docs.filter(d=>!d.savedExample && !d.historyKey && (d.modelVersions?.[0][0] || OriginalFile.siblings(d)[0])===d);
 }
 function draftIndex(list,doc){
   return doc ? list.indexOf(doc.modelVersions?.[0][0] || OriginalFile.siblings(doc)[0]) : -1;
@@ -146,7 +147,7 @@ function tabs(doc = current(), scanning = false) {
   const preparing = scanning && !doc;
   const drafts=draftList();
 
-  $('document-rail').hidden = !!doc?.savedExample || (preparing ? !drafts.length : drafts.length<2);
+  $('document-rail').hidden = !!doc?.savedExample || !!doc?.historyKey || (preparing ? !drafts.length : drafts.length<2);
   $('resume-document').hidden = scanning || !canResume(doc);
   documentControls();
   if ($('document-rail').hidden && !preparing) return;
@@ -218,7 +219,7 @@ async function activate(i, internal=false) {
   $('workspace').setAttribute('aria-busy','true');
   let images;
   try {
-    images = d.savedExample && !d.result.normalized ? [null,null] : await Promise.all([
+    images = d.historyKey || (d.savedExample && !d.result.normalized) ? [null,null] : await Promise.all([
       loadImage(d.result?.original || d.preview),
       d.result ? loadImage(d.result.normalized) : null
     ]);
@@ -432,6 +433,7 @@ function drawGrid(grid,result,teacherMarks,focusId,onPage) {
 }
 function render() {
   const d=current(), result=d?.result;
+  $('workspace').classList.toggle('history-reading',Boolean(d?.historyKey));
   const grid = $('grid');
   const focusedCell = grid.contains(document.activeElement) ? document.activeElement.dataset.cellId : null;
   grid.replaceChildren();
@@ -471,7 +473,7 @@ function gridButton(id) {
   return $('grid').querySelector(`[data-cell-id="${CSS.escape(id)}"]`);
 }
 function openCellReview(id) {
-  if (busy || !id) return;
+  if (busy || !id || current()?.historyKey) return;
 
   selectCell(id);
   if (!$('cell-review').open) {

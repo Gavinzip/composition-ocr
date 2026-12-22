@@ -4,8 +4,12 @@ from pathlib import Path
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse
 
+from app import history
+
 ROOT = Path(__file__).resolve().parents[1]
+
 router = APIRouter()
+router.include_router(history.router)
 
 @router.get('/')
 def home(request:Request):
@@ -16,6 +20,9 @@ def home(request:Request):
         personal_plan = getattr(request.app.state,'demo_only',False) and request.state.member_name.startswith('plan_')
         source = 'subscription' if personal_plan else 'platform'
         label = '解除 ChatGPT 並登出' if personal_plan else escape(request.state.member_name)+' · 登出'
+        enabled = history.available(request)
+        if enabled and not personal_plan:
+            label = '<span>'+escape(request.state.member_name)+' ·&nbsp;</span>登出'
         page=page.replace('<body ',f'<body data-member="{request.state.member_id}" data-source="{source}" ')
         page=page.replace('</nav>',f'<button type="button" id="logout">{label}</button></nav>',1)
         if getattr(request.app.state,'demo_only',False):
@@ -26,6 +33,8 @@ def home(request:Request):
             page = optimize(workbench(page, reducto=demo and cloud_enabled()), demo)
             if personal_plan:
                 page=page.replace('使用平台額度','使用個人 ChatGPT 訂閱')
+        if enabled:
+            page = page.replace('<body ', '<body data-history="enabled" ')
         return HTMLResponse(page)
     return FileResponse(ROOT/'static/index.html', headers={'Cache-Control':'no-store'})
 

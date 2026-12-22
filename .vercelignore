@@ -10,6 +10,7 @@ app/*
 !app/passwords.py
 !app/site_access.py
 !app/site_pages.py
+!app/history.py
 !sheet_templates
 !sheet_templates/*.json
 !static

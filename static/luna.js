@@ -326,6 +326,7 @@
         };
         const version=await reviewBook(g.docs,options,settings.revision,[options.level],single,grading,undefined,previewMarks);
         Grades.activate(g.docs,version);
+        window.EssayHistory?.completed(g.docs);
         g.docs.forEach(d=>{d.freshInk=true});
         if (g.compareWith && !EssayBook.link(g.compareWith,g.docs)) {
           doc.revisionStatus='本次結果已儲存為獨立稿件。頁次、來源影像或模型版本未能配對。';

@@ -66,7 +66,7 @@
 
     byId('print').textContent = show ? '列印批改稿' : '列印辨識稿';
     OriginalFile.sync(doc);
-    byId('view-manuscript').hidden = !show;
+    byId('view-manuscript').hidden = !show || !!doc?.historyKey;
     byId('view-revision').hidden = show || !valid || stale;
     byId('view-revision').disabled = byId('view-manuscript').disabled = pending;
     byId('manuscript-view').hidden = byId('proof-bar').hidden = !ready;
@@ -79,8 +79,8 @@
     byId('review-options').textContent = show ? '批改要求' : '準備批改';
     byId('paper-end').hidden = !ready || show;
     byId('continue-review').textContent = window.OCRLocal?.preview ? '查看批改要求' : '準備批改';
-    byId('open-tools').hidden = !ready && !!doc?.retry;
-    byId('review-options').hidden = !ready;
+    byId('open-tools').hidden = !!doc?.historyKey || (!ready && !!doc?.retry);
+    byId('review-options').hidden = !ready || !!doc?.historyKey;
 
     byId('sentence-ai').hidden = !!window.OCRLocal?.preview;
     if (window.OCRLocal?.preview) byId('ai-status').textContent = '此預覽不送出批改。';
@@ -101,7 +101,7 @@
   }
 
   async function generate(doc, options) {
-    if (doc.revisionRunning) return;
+    if (doc.historyKey || doc.revisionRunning) return;
     const original = doc.result;
     const source = EssaySource.manuscript(original);
     const title = options.title;
@@ -153,6 +153,7 @@
         const version=await Luna.reviewBook(pages,options,localHeaders['X-Local-Revision'],
           [options.level],true,null,()=>matches() && pages.every((d,i)=>d.result===originals[i]));
         Grades.activate(pages,version);
+        window.EssayHistory?.completed(pages);
         Grades.remember(options.level);
         doc.freshInk=true;
         delete doc.reading;
@@ -180,6 +181,7 @@
         const marks = review.marks.map(mark => ({...mark, cell_ids: EssaySource.markCells(mark, source)}))
           .filter(mark => mark.cell_ids.length);
         doc.result.essay_markup = AdvicePolicy.interpret({...review, marks, original_text: source.text});
+        window.EssayHistory?.completed([doc]);
         Grades.remember(options.level);
         doc.imported = false;
         doc.view = 'markup';

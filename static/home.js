@@ -173,36 +173,54 @@
       },
       focusOnOpen:()=>list.querySelector('button'),
     });
-    for(const {file,title,pageCount,loadFile} of samples){
-      const option=document.createElement('button');
-      option.type='button';
-      const name=document.createElement('strong');
-      name.textContent=title;
-      const meta=document.createElement('small');
-      meta.textContent=file.name+' · '+pageCount+' 頁';
-      option.append(name,meta);
-      option.onclick=()=>{
-        if(files.length || working || preparing || processing) return;
-        const version=pickingVersion;
-        choose.close(true,async()=>{
-          if(version!==pickingVersion || files.length || entry.hidden) return;
-          let input=file;
-          if(loadFile){
-            trigger.disabled=true;
-            trigger.textContent='正在讀取 '+file.name;
-            try {input=await loadFile();}
-            catch {get('upload-error').textContent='範例讀取失敗，請重新選擇。';return;}
-            finally {trigger.disabled=false;trigger.textContent='選擇 Drive 範例';}
-            if(version!==pickingVersion || files.length || entry.hidden || working || processing)return;
-          }
-          selectFiles([input]);
-          const status=get('preparation');
-          status.tabIndex=-1;
-          status.focus({preventScroll:true});
-        });
-      };
-      list.append(option);
+    const available=()=>!trigger.disabled && !files.length && !working && !preparing && !processing && !entry.hidden;
+    async function load(selected) {
+      if(!available())return;
+      const version=pickingVersion;
+      const inputs=[];
+      get('upload-error').textContent='';
+      trigger.disabled=true;
+      try {
+        for(const {file,loadFile} of selected) {
+          trigger.textContent='正在讀取 '+file.name+(selected.length>1?'（'+(inputs.length+1)+' / '+selected.length+'）':'');
+          inputs.push(loadFile ? await loadFile() : file);
+          if(version!==pickingVersion || files.length || entry.hidden || working || processing)return;
+        }
+      } catch {
+        if(version===pickingVersion && !entry.hidden)
+          get('upload-error').textContent=selected[inputs.length].file.name+' 讀取失敗，請重新選擇。';
+        return;
+      } finally {
+        trigger.disabled=false;
+        trigger.textContent='選擇 Drive 範例';
+      }
+      selectFiles(inputs);
+      const status=get('preparation');
+      status.tabIndex=-1;
+      status.focus({preventScroll:true});
     }
+    function option(label,detail,action) {
+      const button=document.createElement('button');
+      button.type='button';
+      const name=document.createElement('strong');
+      name.textContent=label;
+      const meta=document.createElement('small');
+      meta.textContent=detail;
+      button.append(name,meta);
+      button.onclick=()=>{
+        if(!available())return;
+        const version=pickingVersion;
+        choose.close(true,()=>{if(version===pickingVersion && available())action();});
+      };
+      list.append(button);
+      return button;
+    }
+    if(samples.length>1) {
+      const batch=option('整批選擇','多選或全選 '+samples.length+' 篇',()=>chooseDriveBatch(samples,load));
+      batch.setAttribute('aria-haspopup','dialog');
+    }
+    for(const sample of samples)
+      option(sample.title,sample.file.name+' · '+sample.pageCount+' 頁',()=>load([sample]));
     const original=get('start-restore');
     original.before(row);
     row.append(original,deck);
