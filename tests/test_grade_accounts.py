@@ -13,6 +13,8 @@ def test_all_grade_options():
 
 
 def test_members(tmp_path, monkeypatch):
+    # This test registers accounts in a temporary SQLite store, even in a cloud checkout.
+    monkeypatch.delenv('ESSAY_DATABASE_URL', raising=False)
     monkeypatch.setenv('ADMIN_DATA_DIR',str(tmp_path))
     monkeypatch.setenv('SITE_ADMIN_ONLY','false')
     monkeypatch.setenv('SITE_USER_ACCOUNTS','true')
