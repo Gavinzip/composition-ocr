@@ -1,0 +1,35 @@
+#essay-history {
+  width:min(720px,calc(100vw - 28px)); max-height:85dvh; padding:24px 28px;
+  border:0; border-radius:14px; color:var(--ink); background:#faf9f4; overscroll-behavior:contain;
+}
+#essay-history::backdrop {background:rgb(22 42 36 / 35%)}
+#essay-history header,#essay-history li,#essay-history li > div {display:flex;align-items:center;gap:10px}
+#essay-history header,#essay-history li {justify-content:space-between}
+#essay-history h2 {font:700 26px/1.4 var(--serif);margin:0}
+#essay-history :is(button,input) {min-height:44px;min-width:44px;color:var(--accent);font-size:14px}
+#essay-history button {padding:6px;background:transparent;border:0}
+#essay-history button:is(:hover,:focus-visible) {text-decoration:underline;text-underline-offset:4px}
+#essay-history .history-subtitle,.history-hint,#essay-history small {color:var(--muted);font-size:14px;line-height:1.6}
+#essay-history .history-subtitle {margin:0 0 16px}
+#essay-history input {width:100%;background:white;border:1px solid #bbc9c0;border-radius:6px;padding:8px 12px}
+#essay-history ul {list-style:none;padding:0;margin:14px 0 0}
+#essay-history li {padding:10px 0;border-top:1px solid #d5ded5}
+#essay-history li > div {flex:none;gap:4px}
+#essay-history li > div button:last-child {color:#983a30}
+#essay-history .history-title {text-align:left;font:600 19px/1.5 var(--serif);overflow-wrap:anywhere;min-width:0}
+#essay-history small {display:block;font-family:system-ui;font-weight:400}
+#essay-history [role=status]:empty {display:none}
+#history-save-status {position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:100;
+  color:white;background:#214c42;padding:10px 16px;border-radius:8px;max-width:94vw;width:max-content}
+#history-save-status button {color:white;text-decoration:underline;margin-left:8px}
+#workspace.history-reading :is(#view-original,#review-tools,#result-grade,#edit-glyph,.reading-context canvas) {display:none}
+@media(max-width:660px) {
+  #essay-history {padding:16px}
+  #essay-history li {flex-direction:column;align-items:stretch;gap:0}
+  #essay-history li > div {flex-wrap:wrap;gap:6px}
+  body:has(#show-history) .site-actions {gap:0;min-width:0}
+  body:has(#show-history) .site-actions > #logout span {display:none}
+  body:has(#show-history) .site-actions > #logout {max-width:110px;white-space:normal;line-height:1.35}
+  body:has(#show-history) .instance-label {display:none}
+  body:has(#show-history) .site-actions #show-history {white-space:nowrap}
+}

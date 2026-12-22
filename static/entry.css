@@ -786,3 +786,27 @@ body:has(.folio-header) #workspace .folio-bar {
   #welcome {padding-top:14px}
   .intro-copy p {margin:12px 0 16px}
 }
+
+#upload-drive-options button[aria-haspopup=dialog] {background:#e5eee5;color:#194c40;margin-bottom:4px}
+#upload-drive-options button[aria-haspopup=dialog]:is(:hover,:focus-visible) {background:#d1e5d6}
+#drive-batch {width:min(466px,calc(100vw - 28px));max-height:90dvh;padding:20px clamp(16px,4vw,26px);
+  border:0;border-radius:14px;background:#faf9f4;color:var(--ink);overscroll-behavior:contain}
+#drive-batch[open] {display:flex;flex-direction:column}
+#drive-batch::backdrop {background:rgb(22 42 36 / 35%)}
+#drive-batch h2 {font:700 25px/1.4 var(--serif);margin:0 0 6px}
+#drive-batch :is(.batch-summary,.batch-actions,label) {display:flex;align-items:center;gap:10px}
+#drive-batch .batch-summary {justify-content:space-between;flex-wrap:wrap;gap:0}
+#drive-batch label {min-height:48px;padding:0 8px;font-size:15px;cursor:pointer;border-radius:6px}
+#drive-batch label:is(:hover,:focus-within) {background:#e6efe7}
+#drive-batch input {accent-color:#194c40;width:18px;height:18px;flex:none;margin:0}
+#drive-batch .batch-list {overflow:auto;overscroll-behavior:contain;min-height:52px;border-block:1px solid #ccd7ce;padding:4px 0}
+#drive-batch .batch-list label:has(:checked) {background:#dfebe1}
+#drive-batch strong {font-variant-numeric:tabular-nums}
+#drive-batch :is(small,p,[role=status]) {color:var(--muted);font-size:14px;line-height:1.5}
+#drive-batch small {margin-left:auto;white-space:nowrap}
+#drive-batch p {margin:14px 0}
+#drive-batch .batch-actions {justify-content:flex-end}
+#drive-batch button {min-height:44px;padding:8px 18px;border:0;background:transparent;color:#194c40;font-size:15px;border-radius:8px}
+#drive-batch button:last-child {background:#194c40;color:white}
+#drive-batch button:disabled {background:#dfe5df;color:#59675e}
+#drive-batch button:enabled:hover {background:#316754;color:white}

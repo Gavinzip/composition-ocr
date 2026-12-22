@@ -212,7 +212,7 @@
   dockResize.observe(dock);
   const saveList=get('book-options');
   const saveMenu=FolioControls.menu(get('save-book'),saveList,{
-    focusOnOpen:()=>saveList.querySelector('button'),
+    focusOnOpen:()=>saveList.querySelector('button:not([hidden])'),
   });
   saveList.addEventListener('click',async event=>{
     const kind=event.target.closest('button')?.dataset.kind;
@@ -276,7 +276,8 @@
     if(legacy) grade.setAttribute('aria-label','重新批改學段 '+grade.textContent+'，舊批註未指定年級');
     gradePicker.node.hidden=!doc.result.ocr_completed;
     const heading=metadata(doc).title || doc.result.essay_markup?.title || EssaySource.heading(doc.result);
-    get('result-name').textContent=heading || '未命名作文';
+    get('result-name').textContent=doc.historyKey ? '歷史紀錄 · '+heading : heading || '未命名作文';
+    saveList.querySelector('[data-kind=json]').hidden=!!doc.historyKey;
     const n=list.length;
     menu.querySelector('small').textContent=n+' 頁';
     const annotated=list.some(s=>s.doc.result.essay_markup);
@@ -286,11 +287,14 @@
   function context(id,entry){
     const cell=selectedCell();
     if(!cell)return;
-    const [x,y,r,b]=cell.bbox;
+
     const canvas=info.querySelector('canvas');
     const c=canvas.getContext('2d');
     c.clearRect(0,0,96,96);
-    if(normalizedImage)c.drawImage(normalizedImage,x,y,r-x,b-y,0,0,96,96);
+    const [x,y,r,b]=cell.bbox || [];
+    if(normalizedImage) {
+      c.drawImage(normalizedImage,x,y,r-x,b-y,0,0,96,96);
+    }
     else if(current()?.savedExample){
       const owner=current();
       requestInk(owner).then(image=>{
@@ -323,7 +327,7 @@
     }
     if(target.doc===current()){
       open(target.id,null,true);
-      get('edit-glyph').focus({preventScroll:true});
+      (target.doc.historyKey ? info.lastElementChild : get('edit-glyph')).focus({preventScroll:true});
     }
   }
   get('edit-glyph').onclick=()=>openCellReview(selected);
@@ -659,7 +663,7 @@
     expanded=choice;
     for(const cell of choice?.ids || [])gridButton(cell)?.setAttribute('aria-expanded','true');
     context(id,choice);
-    if(OCRReview.unreadable(selectedCell()) && get('inspect-page').hidden){
+    if(!current()?.historyKey && OCRReview.unreadable(selectedCell()) && get('inspect-page').hidden){
       OriginalFile.compare(current(),get('view-original')).then(()=>frameSelection(jump));
     }
     // Keep a wrapped note on the selected column when reading a magnified page.

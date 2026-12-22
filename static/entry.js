@@ -310,9 +310,9 @@ window.Lesson = (() => {
   }
   function uploadSamples() {
     if(cloud && catalog)return catalog.files.map(item=>({file:{name:item.filename},title:item.title,
-      pageCount:item.pages.length+item.blank.length,loadFile:()=>remoteBook(item).loadFile()}));
+      blankCount:item.blank.length,pageCount:item.pages.length+item.blank.length,loadFile:()=>remoteBook(item).loadFile()}));
     return [...pages.values()].filter(({page,book})=>page===book.pages[0])
-      .map(({page,book})=>({file:book.file,title:book.title,pageCount:page.source.total_pages}));
+      .map(({page,book})=>({file:book.file,title:book.title,blankCount:page.source.total_pages-book.pages.length,pageCount:page.source.total_pages}));
   }
   return {ready,hydrate,showThumbnails,openSample,showCover,originalFor,uploadSamples,get available(){return !!catalog;},get defaultId(){return catalog?.defaultId;},
     ensure,has:id=>pages.has(id) || Boolean(cloud && catalog && catalog.files.some(item=>item.pages.some(p=>p.id===id))),copyBook(id){
