@@ -155,7 +155,7 @@ test('right margin export separates deletion strokes from insertion at a grid bo
   assert.ok(Number(svg.match(/<text x="([\d.]+)"[^>]*>在</)[1])>52);
 });
 
-test('idiom suggestions keep the full quote, grouped Latin cell and example',()=>{
+test('old archives keep grouped Latin cells and distinguish legacy examples from rewrites',()=>{
   const {notesFor}=require('../static/folio.js');
   const {markCells}=require('../static/essay-source.js');
   const text='我們做了一個DIY名叫防蟲精油！';
@@ -169,7 +169,8 @@ test('idiom suggestions keep the full quote, grouped Latin cell and example',()=
   assert.equal(note.type,'idiom');
   assert.equal(note.tone,'detail');
   assert.equal(note.mark,false);
-  assert.ok(note.reason.includes(item.example));
+  assert.ok(note.reason.includes('舊例句「'+item.example+'」'));
+  assert.ok(!note.reason.includes('改寫'));
   source.uncertain.push({paragraph:1,start:11,end:12});
   assert.deepEqual(notesFor(review,source,markCells),[]);
 });

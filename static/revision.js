@@ -335,7 +335,8 @@
     const title = metadata(doc).title || review.title || '作文';
     const marks = review.marks.map(mark =>
       `第 ${mark.paragraph} 段「${mark.quote}」｜${kindLabels[mark.kind]}${mark.replacement ? `「${mark.replacement}」` : ''}\n${mark.reason}`);
-    const idioms = review.idioms.map(item => `${item.term}｜${item.meaning}\n${item.location}\n${item.example}`);
+    const idioms = review.idioms.map(item => `${item.term}｜${item.meaning}\n${item.location}\n${item.rewrite
+      ? `原句｜${item.quote}\n改寫｜${item.rewrite}` : '舊例句｜'+(item.example || '')}`);
     const advice = [...(review.focus || []), ...(review.improvements || [])].map(item =>
       `${AdvicePolicy.labels[item.interpretation]}：${item.quote}\n${item.reason}\n${AdvicePolicy.suggestion(item)}`);
     const comments = review.comments?.length ? review.comments.map(c =>

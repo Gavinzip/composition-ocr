@@ -1,7 +1,7 @@
 // A transcript contains the displayed text, its grid addresses and the final review.
 // File names, images, provider metadata, student numbers and grading prompts stay out.
 (function(root) {
-  const keys = 'paragraph quote kind start end needs_review replacement reason cell_ids evidence note term meaning location example basis suggestion category interpretation anchor_reason'.split(' ');
+  const keys = 'paragraph quote kind start end needs_review replacement reason cell_ids evidence note term meaning location example rewrite basis suggestion category interpretation anchor_reason'.split(' ');
   function annotation(item) {
     return Object.fromEntries(keys.filter(key=>item[key]!=null).map(key=>[key,item[key]]));
   }

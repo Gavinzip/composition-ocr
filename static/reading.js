@@ -284,34 +284,57 @@
     menu.querySelector('[data-kind=html] .save-label').textContent=annotated?'下載批改稿':'下載辨識稿';
     get('view-manuscript').textContent='核對文字';
   }
+  function showRewrite(item, heading, body){
+    heading.textContent='成語　'+item.term;
+    body.replaceChildren();
+    function row(label, ...content){
+      const line=el('span');
+      line.append(el('b',label), ...content);
+      body.append(line);
+    }
+    const at=item.rewrite.indexOf(item.term);
+    row('原句',item.quote);
+    row('改寫',item.rewrite.slice(0,at),el('mark',item.term),item.rewrite.slice(at+item.term.length));
+    row('詞義',item.meaning);
+    row('用法',item.location);
+  }
+
   function context(id,entry){
     const cell=selectedCell();
     if(!cell)return;
 
-    const canvas=info.querySelector('canvas');
-    const c=canvas.getContext('2d');
-    c.clearRect(0,0,96,96);
-    const [x,y,r,b]=cell.bbox || [];
-    if(normalizedImage) {
-      c.drawImage(normalizedImage,x,y,r-x,b-y,0,0,96,96);
-    }
-    else if(current()?.savedExample){
-      const owner=current();
-      requestInk(owner).then(image=>{
-        if(current()===owner && selected===id)c.drawImage(image,x,y,r-x,b-y,0,0,96,96);
-      }).catch(()=>status('無法讀取原稿筆跡。',true));
-    }
     const verify=OCRReview.unreadable(cell);
     const label=verify ? '待辨識' : entry?.label || '原字';
     const quote=entry?.item?.quote || cell.text;
     info.dataset.kind=verify?'verify':entry?.tone || 'plain';
-    info.querySelector('strong').textContent=label+'　'+(entry?.type==='page' || !quote ? '' : '「'+quote+'」');
-    info.querySelector('span').textContent=verify
-      ? '這格筆跡尚未辨清，請對照原稿。'
-      : [
-          entry?.type==='replace' ? '改為「'+entry.change+'」' : entry?.change,
-          entry?.reason || (!entry && '右起第 '+(current().result.template.columns-cell.column)+' 欄，第 '+(cell.row+1)+' 格'),
-        ].filter(Boolean).join('\n');
+    const rewrite=!verify && entry?.type==='idiom' && typeof entry.item.rewrite==='string' &&
+      entry.item.rewrite.includes(entry.item.term);
+    info.classList.toggle('idiom-rewrite',rewrite);
+    const heading=info.querySelector('strong'), body=info.querySelector('span');
+    if(rewrite){
+      showRewrite(entry.item,heading,body);
+    } else {
+      const canvas=info.querySelector('canvas');
+      const c=canvas.getContext('2d');
+      c.clearRect(0,0,96,96);
+      const [x,y,r,b]=cell.bbox || [];
+      if(normalizedImage) {
+        c.drawImage(normalizedImage,x,y,r-x,b-y,0,0,96,96);
+      }
+      else if(current()?.savedExample){
+        const owner=current();
+        requestInk(owner).then(image=>{
+          if(current()===owner && selected===id)c.drawImage(image,x,y,r-x,b-y,0,0,96,96);
+        }).catch(()=>status('無法讀取原稿筆跡。',true));
+      }
+      heading.textContent=label+'　'+(entry?.type==='page' || !quote ? '' : '「'+quote+'」');
+      body.textContent=verify
+        ? '這格筆跡尚未辨清，請對照原稿。'
+        : [
+            entry?.type==='replace' ? '改為「'+entry.change+'」' : entry?.change,
+            entry?.reason || (!entry && '右起第 '+(current().result.template.columns-cell.column)+' 欄，第 '+(cell.row+1)+' 格'),
+          ].filter(Boolean).join('\n');
+    }
     info.hidden=false;
     info.children[1].scrollTop=0;
     get('edit-glyph').hidden=!!entry && !verify;

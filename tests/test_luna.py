@@ -174,14 +174,19 @@ def test_text_cannot_be_replayed_or_changed(tmp_path):
 
 def test_idiom_anchors_and_uncertainty():
     text = '雨越下越大，我走呀走。'
-    suggestion = dict(term='傾盆大雨', paragraph=1, quote='雨越下越大',
-                      meaning='雨勢很大', location='第一段', example='路上忽然下起傾盆大雨。')
+    suggestion = dict(term='傾盆大雨', paragraph=1, quote=text,
+                      meaning='雨勢很大', location='雨越下越大，寫出雨勢。', rewrite='雨越下越大，我在傾盆大雨中走呀走。')
+    invalid = [dict(suggestion, rewrite=s) for s in (
+        '我走呀走。', '傾盆大雨。', '球場突然下起傾盆大雨。', '我在傾盆大雨中走了10分鐘。', '走呀走，傾盆大雨，傾盆大雨。')]
+    review = luna.ManuscriptReview(idioms=invalid, marks=[], improvements=[], focus=[], suggestions=[])
+    assert luna.eligible_idioms(review.idioms, text) == []
     review = luna.ManuscriptReview(idioms=[suggestion], marks=[], improvements=[], focus=[], suggestions=[])
     page = {}
     for sample, unsure, expected in [(text, [], False), (text*2, [], True), ('沒有相關內容', [], True),
             (text, [luna.UncertainRange(paragraph=1,start=0,end=1)], True)]:
         luna.apply_review(page, options(), review, [sample], [[]], unsure)
         note, = page['essay_markup']['idioms']
+        assert note['rewrite'] == suggestion['rewrite']
         assert note['needs_review'] is expected
         if not expected:
             assert sample[note['start']:note['end']] == suggestion['quote']
@@ -308,6 +313,22 @@ def test_auto_review_routes_identical_sentences_to_their_own_page():
     mark, = second['marks']
     assert mark['paragraph'] == 1 and mark['cell_ids'] == [cols[0] + '_r03']
     assert mark['quote'] == '以' and mark['replacement'] == '已'
+
+
+def test_idioms_are_checked_across_pages_before_local_anchoring():
+    text = '我拿到禮物，非常開心。'
+    note = dict(paragraph=2, quote=text, term='心花怒放', meaning='非常高興',
+                location='非常開心寫出收到禮物的心情。', rewrite='我拿到禮物，心花怒放。')
+    response = luna.ManuscriptReview(marks=[], improvements=[], focus=[], suggestions=[], idioms=[note, note])
+    draft = luna.TextDraft(template_id=luna.templates()[0]['id'], columns={}, options=options())
+    for opening, count in [('大家都心花怒放。', 0), ('今天發禮物。', 1)]:
+        chunks = [({}, [p], [[]], []) for p in (opening, text)]
+        first, second = luna.page_reviews(chunks, draft, response)
+        assert not first['idioms']
+        assert len(second['idioms']) == count
+        if count:
+            assert second['idioms'][0]['paragraph'] == 1
+            assert second['idioms'][0]['quote'] == text
 
 
 def test_blank_page_never_issues_consent_ticket(tmp_path):

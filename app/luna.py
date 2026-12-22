@@ -12,7 +12,7 @@ from PIL import Image
 from pydantic import BaseModel, ConfigDict, Field, create_model, model_validator
 
 from app.essay_review import (EssayResult, Idiom, LEVELS, REVIEW_RULES, anchor_advice, openai_config,
-                              review_slot, unused_idioms)
+                              review_slot, eligible_idioms)
 from app.services.review_parts import Advice, EDIT_RULES, ADVICE_RULES
 from app.main import analyze_image, image_data, templates
 from app.services import openai_response, numbered_grid, reducto_reader
@@ -46,18 +46,12 @@ marks 只能回傳 kind=edit，限確定的錯別字、缺字、贅字和標點�
 你是臺灣繁體中文作文老師。請從連續原文逐句校讀，先逐詞檢查同音字、形近字與固定詞語，
 再檢查標點與語意，最後才寫建議。每個能確定的錯別字都要在 marks 中指出，不能只寫總評。
 句號、問號和驚嘆號是句界，段落不等於句子。不要猜測篇幅與句數。寫作建議聚焦具體改進，避免重述題意。
-文中有自然適用的成語時，提供一個該學段能用的例句。每個成語都須附段號 paragraph 和能唯一定位的原文短語 quote，從短語第一格標出建議位置。
-成語為可選教學，不能當錯誤。每個成語的 meaning 用白話解釋，location 針對原句說明為什麼適合，不要只寫段號，example 用原文改寫。成語用法請簡短，例句保留原句的時間、語氣、否定與感官細節。先代入原句核對，若會改變原意，換到真正合適的句子或不給。避免在同一處重複給成語與潤飾。僅有風格差異的句子放在 improvements。
-所有評語都寫在稿紙行間。引用能唯一定位的最短詞組。suggestions 每筆須附 paragraph、唯一的原文短語 quote、kind、格旁短提示 note 與點開的完整建議 reason。revision 只用於強烈建議修改的語病，reason 說明哪裡不通順與怎麼改。detail 用於可補寫的內容，reason 指出原文已交代什麼、還可補哪個細節，適合時提供可由學生填空的句型。不得代填原文沒有的經驗、感受或事實。
+僅有風格差異的句子放在 improvements。
+所有評語都寫在稿紙行間。suggestions 引用能唯一定位的最短詞組。suggestions 每筆須附 paragraph、唯一的原文短語 quote、kind、格旁短提示 note 與點開的完整建議 reason。revision 只用於強烈建議修改的語病，reason 說明哪裡不通順與怎麼改。detail 用於可補寫的內容，reason 指出原文已交代什麼、還可補哪個細節，適合時提供可由學生填空的句型。不得代填原文沒有的經驗、感受或事實。
 短評直接對學生說話，例如「補一個記得的聲音」。依內容取至多四處，note 各用十二字以內。
 improvements 只挑一兩處短句，替換文字簡短。不要在同一處再給短評。每筆理由一句話。
 回覆前逐一核對所有 quote 與原稿相同，不能在 quote 先改掉錯字。
 """
-
-
-class PlacedIdiom(Idiom):
-    paragraph: int = Field(ge=1, le=80)
-    quote: str = Field(min_length=1, max_length=40)
 
 
 class PlacedComment(BaseModel):
@@ -83,7 +77,6 @@ class ProofreadingMark(ProposedMark):
 class ManuscriptReview(EssayResult):
     marks: list[ProofreadingMark]
     suggestions: list[PlacedComment] = Field(max_length=4)
-    idioms: list[PlacedIdiom] = Field(max_length=5)
 
 
 class Corrections(BaseModel):
@@ -93,7 +86,7 @@ class Corrections(BaseModel):
 
 class Coaching(Advice):
     suggestions: list[PlacedComment] = Field(max_length=4)
-    idioms: list[PlacedIdiom] = Field(max_length=5)
+    idioms: list[Idiom] = Field(max_length=5)
 
 
 class Options(BaseModel):
@@ -249,7 +242,7 @@ def apply_review(page, options, result, paragraphs, owners, uncertain, *, source
         **options.model_dump(), 'original_text':text, 'marks':edits, 'discarded':discarded,
         'suggestions':[comment.note for comment in result.suggestions],
         'comments':anchor_advice(result.suggestions,paragraphs,uncertain),
-        'idioms':anchor_advice(unused_idioms(result.idioms,text),paragraphs,uncertain),
+        'idioms':anchor_advice(result.idioms,paragraphs,uncertain),
         'focus':anchor_advice(focus,paragraphs,uncertain),
         'improvements':anchor_advice(result.improvements,paragraphs,uncertain),
         'provider':'openai', 'model':openai_response.GRADER, 'mode':'luna_text',
@@ -494,6 +487,9 @@ def draft_text(draft):
 def page_reviews(chunks, draft, result):
     # Paragraph numbers are global in the response, but the editor operates on
     # individual paper grids. Never assign a quote to a different page by text.
+    if result.idioms:
+        original = '\n\n'.join(p for _, paragraphs, _, _ in chunks for p in paragraphs)
+        result = result.model_copy(update={'idioms': eligible_idioms(result.idioms, original)})
     offset, reviews = 0, []
     for page, paragraphs, owners, uncertain in chunks:
         def local(items):

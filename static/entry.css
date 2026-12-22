@@ -409,6 +409,12 @@ body[data-instance="personal"] .site-header {position:sticky;top:0;z-index:20;ba
 .reading-context,.reader-summary {display:flex;align-items:center}
 #workspace .reading-context button:last-child {font-size:22px}
 #workspace .reading-context {gap:14px;padding:7px 0;border-top:1px solid #dbe1d9;color:#273e37;font-size:15px;line-height:1.55}
+#workspace .reading-context.idiom-rewrite {padding:10px 14px}
+.reading-context.idiom-rewrite canvas {display:none}
+.reading-context.idiom-rewrite > div {max-height:min(42dvh,18em)}
+.reading-context.idiom-rewrite span > span {margin-top:.25em;padding-left:3em;text-indent:-3em}
+.reading-context.idiom-rewrite b {display:inline-block;width:3em;text-indent:0;color:#426357}
+.reading-context.idiom-rewrite mark {background:#ffe9d7;color:#9e351d;font-weight:700}
 .reading-context canvas {width:52px;height:52px;flex:none}
 .reading-context > div {flex:1;max-height:8.5em;overflow:auto;overflow-wrap:anywhere}
 .reading-context span {display:block;white-space:pre-line}
@@ -625,6 +631,7 @@ body:has(.folio-header) #workspace .reading-dock {
 }
 body:has(.folio-header) {--site-header-height:var(--workbench-header-height)}
 body:has(.folio-header) #workspace:has(.reading-context:not([hidden])) {padding-bottom:160px}
+body:has(.folio-header) #workspace:has(.idiom-rewrite:not([hidden])) {padding-bottom:calc(min(42dvh,18em) + 60px)}
 body:has(.folio-header) .reading-context:not([hidden]) {
   position:fixed;inset:auto auto max(12px,env(safe-area-inset-bottom)) 50%;z-index:21;
   translate:-50% 0;width:min(700px,calc(100% - 24px));box-sizing:border-box;
